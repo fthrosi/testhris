@@ -23,7 +23,7 @@ class Qrrl extends Admin_Controller
 		$data['tanggal_submit'] = date('d F Y', strtotime($resign['submitted_at']));
 		return $this->load->view('form/exit_clearance/view_qrcode', $data);
     }
-    public function info($request_id = null){
+    public function info($id = null){
         $id = decryptURL($request_id);
 		$resign = $this->m_global->find('exit_clearance_resignation_letters', 'id', $id)->row_array();
 		
@@ -37,17 +37,18 @@ class Qrrl extends Admin_Controller
 		$data['request_id'] = $form['request_number'];
 		$data['nama'] = decrypt($employee[0]->complete_name);
 		$data['nik'] = $form['employee_id'];
-		$data['tanggal_submit'] = date('d F Y', strtotime($resign['submitted_at']));
+		$data['tanggal_submit'] = full_indo_date(date('d F Y h:i:s', strtotime($resign['submitted_at'])));
+		$data['position'] = decrypt($employee[0]->position);
 		
-		return $this->load->view('form/exit_clearance/view_qrcode', $data);
+		return $this->load->view('form/exit_clearance/viewQrEcApprover', $data);
     }
 	public function infoEC($id_exit, $nikApprover = null)
 	{
-		$id = decryptURL($id_exit);
+		$id_exit = decryptURL($id_exit);
 		if(empty($nikApprover) || $nikApprover == null){
-			$ec_info = $this->form_model->getECInfo($id);
+			$ec_info = $this->form_model->getECInfo($id_exit);
 		}else{
-			$ec_info = $this->form_model->getAppoverInfo($nikApprover, $id);
+			$ec_info = $this->form_model->getAppoverInfo($nikApprover, $id_exit);
 		}
 		if (!$ec_info) {
 			show_404();
@@ -55,9 +56,10 @@ class Qrrl extends Admin_Controller
 		$data['request_id'] = $ec_info['request_id'];
 		$data['nama'] = decrypt($ec_info['nama']);
 		$data['nik'] = $ec_info['nik'];
-		$data['tanggal_submit'] = date('d F Y', strtotime($ec_info['tanggal_submit']));
+		$data['tanggal_submit'] = date('d F Y h:i:s', strtotime($ec_info['tanggal_submit']));
+		$data['position'] = decrypt($ec_info['position']);
 		if(empty($nikApprover) || $nikApprover == null){
-			return $this->load->view('form/exit_clearance/viewQrEc', $data);
+			return $this->load->view('form/exit_clearance/viewQrEcApprover', $data);
 		}else{
 			return $this->load->view('form/exit_clearance/viewQrEcApprover', $data);
 		}

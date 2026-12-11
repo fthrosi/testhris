@@ -28,18 +28,34 @@ class Inbox_model extends CI_Model {
 				'r.id = s.id_approval_req'
 			)
 			->join('form_request f', 'r.id_form_request = f.id')
+			->join('exit_clearance ec', 'f.id = ec.id_form_request', 'left')
+			->join('exit_clearance_resignation_letters rl', 'f.id = rl.id_form_request', 'left')
 			->join('hris_employee e', 'f.employee_id = e.nik AND e.id_employee = (SELECT MAX(e2.id_employee) FROM hris_employee e2 WHERE e2.nik = f.employee_id)', 'inner', false)
 			->where('s.id_approver', $this->nik)
 			->where('s.status', 0)
 			->group_start()
 			->where('s.sequence', 1)
+			->where(
+				'((rl.status != 3 AND rl.status = 1) OR (rl.status = 3 AND ec.status = 1))',
+				null,
+				false
+			)
 			->or_where(
-				'EXISTS (
-					SELECT 1
-					FROM exit_clearance_approval_steps AS prev
-					WHERE prev.id_approval_req = `s`.id_approval_req
-					AND prev.sequence = `s`.sequence - 1
-					AND prev.status = 1
+				'(
+					`s`.sequence > 1
+					AND EXISTS (
+						SELECT 1
+						FROM exit_clearance_approval_steps AS prev
+						WHERE prev.id_approval_req = `s`.id_approval_req
+						AND prev.sequence < `s`.sequence
+					)
+					AND NOT EXISTS (
+						SELECT 1
+						FROM exit_clearance_approval_steps AS prev
+						WHERE prev.id_approval_req = `s`.id_approval_req
+						AND prev.sequence < `s`.sequence
+						AND (prev.status IS NULL OR prev.status != 1)
+					)
 				)',
 				null,
 				false
@@ -56,12 +72,13 @@ class Inbox_model extends CI_Model {
 	public function get_list_ec_approval()
 	{
 		$approval_ec = $this->db
-			->select('f.request_number,f.form_type, e.complete_name, e.nik as employee_id, r.status as status_request, s.status as status_step, r.id_form_request as id, r.approval_type, rl.status as status_rl')
+			->select('f.request_number,f.form_type, e.complete_name, e.nik as employee_id, r.status as status_request, s.status as status_step, r.id_form_request as id, r.approval_type, rl.status as status_rl, ec.status as status_ec')
 			->from('exit_clearance_approval_request r')
 			->join(
 				'exit_clearance_approval_steps s',
 				'r.id = s.id_approval_req'
 			)
+			->join('exit_clearance ec', 'r.id_form_request = ec.id_form_request', 'left')
 			->join('form_request f', 'r.id_form_request = f.id')
 			->join('exit_clearance_resignation_letters rl', 'f.id = rl.id_form_request', 'left')
 			->join('v_hris_employee_updated e', 'f.employee_id = e.nik', 'left')
@@ -70,12 +87,21 @@ class Inbox_model extends CI_Model {
 			->group_start()
 			->where('s.sequence', 1)
 			->or_where(
-				'EXISTS (
-					SELECT 1
-					FROM exit_clearance_approval_steps AS prev
-					WHERE prev.id_approval_req = `s`.id_approval_req
-					AND prev.sequence = `s`.sequence - 1
-					AND prev.status = 1
+				'(
+					`s`.sequence > 1
+					AND EXISTS (
+						SELECT 1
+						FROM exit_clearance_approval_steps AS prev
+						WHERE prev.id_approval_req = `s`.id_approval_req
+						AND prev.sequence < `s`.sequence
+					)
+					AND NOT EXISTS (
+						SELECT 1
+						FROM exit_clearance_approval_steps AS prev
+						WHERE prev.id_approval_req = `s`.id_approval_req
+						AND prev.sequence < `s`.sequence
+						AND (prev.status IS NULL OR prev.status != 1)
+					)
 				)',
 				null,
 				false
@@ -90,7 +116,7 @@ class Inbox_model extends CI_Model {
 			return [];
 		}
 	}
-	public function approved($id,$type,$status, $notes = '')
+	public function approved($id,$type,$status, $notes = '', $is_last = false)
 	{
 		if($status === 'Revised'){
 			$status_new = 2;
@@ -112,10 +138,9 @@ class Inbox_model extends CI_Model {
 			$this->db->trans_rollback();
 			return false;
 		}
-		$this->db->update('exit_clearance_approval_request',['status' => $status_approval,'completed_at' => $this->date], ['id_form_request' => $id, 'approval_type' => $type]);
 		$this->db->update('exit_clearance_approval_steps',['status' => $status_approval, 'acted_at' => $this->date], ['id_approval_req' => $appr['id'], 'id_approver' => $this->nik]);
-		$this->db->update($table, ['status' => $status_new], ['id_form_request' => $id]);
-		if($status === 'Revised'){
+		if($status === 'Revised' && !$is_last === true){
+			// $this->db->update($table, ['status' => $status_new], ['id_form_request' => $id]);
 			$input = $this->db->get_where($table, ['id_form_request' => $id])->row_array();
 			if(empty($input)){
 				$this->db->trans_rollback();
@@ -132,7 +157,9 @@ class Inbox_model extends CI_Model {
 				return false;
 			}
 		}else{
-			if($type === 'RESIGNATION_LETTER'){
+			if($is_last === true && $type === 'RESIGNATION_LETTER'){
+				$this->db->update('exit_clearance_approval_request',['status' => $status_approval,'completed_at' => $this->date], ['id_form_request' => $id, 'approval_type' => $type]);
+				$this->db->update($table, ['status' => $status_new], ['id_form_request' => $id]);
 				$exit = $this->db->get_where('exit_clearance',['id_form_request' => $id])->row_array();
 				$type = $this->db->select('id,code')->where_in('code', ['EC','EI'])->get('exit_clearance_form_types')->result_array();
 				$ids = array_column($type, 'id', 'code');
@@ -2643,7 +2670,7 @@ class Inbox_model extends CI_Model {
 	}
 	public function check_step_approval()
 	{
-		$this->db->select('as.*, fr.request_number, e.complete_name, fr.employee_id, fr.id as id_form_request');
+		$this->db->select('as.*, fr.request_number, e.complete_name, fr.employee_id, fr.id as id_form_request, ec.status as status_ec');
 		$this->db->from('exit_clearance_approval_steps as');
 
 		$this->db->join(
@@ -2652,11 +2679,15 @@ class Inbox_model extends CI_Model {
 			'inner'
 		);
 
+		
+
 		$this->db->join(
 			'form_request fr',
 			'ar.id_form_request = fr.id',
 			'inner'
 		);
+
+		$this->db->join('exit_clearance ec', 'fr.id = ec.id_form_request', 'inner');
 		$this->db->join(
 			'v_hris_employee_updated e',
 			'e.nik = fr.employee_id',
@@ -2769,5 +2800,32 @@ class Inbox_model extends CI_Model {
 			)
 		", null, false);
 		return $this->db->get()->result_array();
+	}
+	public function isLastApprover($id_approval_req, $id_approver)
+	{
+		$this->db->select('COUNT(*) as count')
+		->from('exit_clearance_approval_steps aps_current')
+		->where('aps_current.id_approval_req', $id_approval_req)
+		->where('aps_current.id_approver', $id_approver)
+		->where("
+			NOT EXISTS (
+				SELECT 1
+				FROM exit_clearance_approval_steps aps_check
+				WHERE aps_check.id_approval_req = aps_current.id_approval_req
+				AND aps_check.sequence > aps_current.sequence
+			)
+		", null, false);
+		
+		$result = $this->db->get()->row();
+		
+		return ($result && $result->count > 0);
+	}
+	public function checkTypeApproval($nik)
+	{
+		$this->db->select('r.approval_type, r.id');
+		$this->db->from('exit_clearance_approval_request r');
+		$this->db->join('exit_clearance_approval_steps s', 'r.id = s.id_approval_req', 'inner');
+		$this->db->where('s.id_approver', $nik);
+		return $this->db->get()->row_array();
 	}
 }

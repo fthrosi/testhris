@@ -1,3 +1,4 @@
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- <link rel="stylesheet" href="<?= base_url('assets/css/exit_clearance.css') ?>"> -->
 <link rel="stylesheet" href="<?= base_url(); ?>assets/v2/css/exit_clearance/qrcode.css?ver=<?= $version ?? date('Y-m-d H:i:s'); ?>">
 <link
@@ -5,153 +6,65 @@
     href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css"
 >
 
-<div class="qr-result-page">
+<div class="signature-page">
+    <main class="signature-card">
+        <header class="signature-header">
+            <img
+                class="signature-logo"
+                src="<?= base_url('assets/images/logo-circle-bg.png') ?>"
+                alt="PT. Infrastruktur Bisnis Sejahtera"
+            >
+            <div class="signature-brand">
+                <strong>PT. Infrastruktur Bisnis Sejahtera</strong>
+                <span>Digital Signature Verification</span>
+            </div>
+        </header>
 
-    <div class="qr-result-container">
-
-        <!-- SUCCESS -->
-        <div class="qr-result-success">
-
-            <div class="qr-result-success-icon">
-                <i class="fas fa-check"></i>
+        <div class="signature-content">
+            <div class="signature-status" role="status">
+                <span class="signature-status-icon"><i class="fas fa-check"></i></span>
+                <strong>Signature Verified</strong>
             </div>
 
-            <h1 class="qr-result-success-title">
-                Approved
-            </h1>
+            <section class="signature-section" aria-labelledby="signer-information-title">
+                <h1 class="signature-section-title" id="signer-information-title">Signer Information</h1>
+                <dl class="signature-details">
+                    <div class="signature-detail">
+                        <dt>Full Name</dt>
+                        <dd><?= $nama ?></dd>
+                    </div>
+                    <div class="signature-detail">
+                        <dt>Employee ID (NIK)</dt>
+                        <dd><?= $nik ?></dd>
+                    </div>
+                    <div class="signature-detail">
+                        <dt>Position</dt>
+                        <dd><?= $position ?></dd>
+                    </div>
+                </dl>
+            </section>
 
-            <p class="qr-result-success-description">
-                Exit Clearance has been approved by the approver.
-            </p>
-
+            <section class="signature-section" aria-labelledby="approval-details-title">
+                <h2 class="signature-section-title" id="approval-details-title">Approval Details</h2>
+                <dl class="signature-details">
+                    <div class="signature-detail">
+                        <dt>Ticket Number</dt>
+                        <dd><?= $request_id ?></dd>
+                    </div>
+                    <div class="signature-detail">
+                        <dt>Form Type</dt>
+                        <dd>Exit Clearance</dd>
+                    </div>
+                    <div class="signature-detail">
+                        <dt>Signed At</dt>
+                        <dd><?= $tanggal_submit ?></dd>
+                    </div>
+                </dl>
+            </section>
         </div>
 
-
-        <!-- REQUEST INFORMATION -->
-        <div class="qr-result-card">
-
-            <!-- Header -->
-            <div class="qr-result-header">
-
-                <div class="qr-result-document-icon">
-                    <i class="far fa-file-alt"></i>
-                </div>
-
-                <div class="qr-result-header-content">
-
-                    <h2 class="qr-result-title">
-                        Exit Clearance
-                    </h2>
-
-                    <p class="qr-result-subtitle">
-                        Request Information
-                    </p>
-
-                </div>
-
-            </div>
-
-
-            <!-- Information -->
-            <div class="qr-result-info-list">
-
-                <!-- Request ID -->
-                <div class="qr-result-info-item">
-
-                    <div class="qr-result-info-icon">
-                        <i class="fas fa-hashtag"></i>
-                    </div>
-
-                    <div class="qr-result-info-content">
-
-                        <span class="qr-result-info-label">
-                            Request ID
-                        </span>
-
-                        <span class="qr-result-info-value">
-                            <?= $request_id ?>
-                        </span>
-
-                    </div>
-
-                </div>
-
-
-                <!-- Nama -->
-                <div class="qr-result-info-item">
-
-                    <div class="qr-result-info-icon">
-                        <i class="far fa-user"></i>
-                    </div>
-
-                    <div class="qr-result-info-content">
-
-                        <span class="qr-result-info-label">
-                            Name Approver
-                        </span>
-
-                        <span class="qr-result-info-value">
-                            <?= $nama ?>
-                        </span>
-
-                    </div>
-
-                </div>
-
-
-                <!-- NIK -->
-                <div class="qr-result-info-item">
-
-                    <div class="qr-result-info-icon">
-                        <i class="far fa-id-card"></i>
-                    </div>
-
-                    <div class="qr-result-info-content">
-
-                        <span class="qr-result-info-label">
-                            NIK Approver
-                        </span>
-
-                        <span class="qr-result-info-value">
-                            <?= $nik ?>
-                        </span>
-
-                    </div>
-
-                </div>
-
-
-                <!-- Tanggal Submit -->
-                <div class="qr-result-info-item">
-
-                    <div class="qr-result-info-icon">
-                        <i class="far fa-calendar-alt"></i>
-                    </div>
-
-                    <div class="qr-result-info-content">
-
-                        <span class="qr-result-info-label">
-                            Approved Date
-                        </span>
-
-                        <span class="qr-result-info-value">
-                            <?= $tanggal_submit ?>
-                        </span>
-
-                    </div>
-
-                </div>
-
-            </div>
-
-        </div>
-
-
-        <!-- Footer -->
-        <div class="qr-result-footer">
-            © 2026 PT. Infrastruktur Bisnis Sejahtera
-        </div>
-
-    </div>
-
+        <footer class="signature-footer">
+            HRIS · PT. Infrastruktur Bisnis Sejahtera
+        </footer>
+    </main>
 </div>

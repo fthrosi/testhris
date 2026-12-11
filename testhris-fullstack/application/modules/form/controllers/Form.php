@@ -113,6 +113,13 @@ class Form extends Admin_Controller
 		$requestNumber = $this->createRequestNumber(strtoupper($formType), $table['header_table']);
 		switch ($formType) {
 			case 'EC':
+				$checkRequest = $this->form_model->checkRequestExist();
+				if(!empty($checkRequest)){
+					$response = array('status' => 2, 'message' => 'You have an existing EXIT CLEARANCE request.');
+					header('Content-type: application/json');
+					echo json_encode($response);
+					die;
+				}
 				$dataEmployee = $this->m_global->get(array(
 					'complete_name',
 					'nik'
@@ -335,7 +342,9 @@ class Form extends Admin_Controller
 		$resign_date = $this->input->post('resignation_date');
 		$last_working_date = $this->input->post('last_working_date');
 		$notes = $this->input->post('notes');
-		if(empty($req_id) || empty($resign_date) || empty($last_working_date)){
+		$is_hr_approver = $this->input->post('is_hr_approver') === 'true' ? true : false;
+		// dumper($last_working_date);
+		if(!$is_hr_approver && (empty($req_id) || empty($resign_date) || empty($last_working_date))){
 			$message = "Request ID, Resignation Date, and Last Working Date are required.";
 			return $this->output
 				->set_content_type('application/json')
@@ -353,13 +362,36 @@ class Form extends Admin_Controller
 		
 		$notice_period = $this->m_global->find('exit_clearance_notice_periods', 'grade', $gol)->row()->month;
 		
-		$last_date = calculate_last_day($resign_date, $notice_period);
+		if($is_hr_approver){
+			$last_date_input = trim($last_working_date);
+			$last_date_object = DateTime::createFromFormat('!d F Y', $last_date_input);
+			if(!$last_date_object || $last_date_object->format('d F Y') !== $last_date_input){
+				$message = "Last Working Date must use the format dd Month yyyy.";
+				return $this->output
+					->set_content_type('application/json')
+					->set_status_header(400)
+					->set_output(json_encode(['error' => $message]));
+			}
+			$last_date = $last_date_object->format('Y-m-d');
+			$resign = $this->m_global->find('exit_clearance_resignation_letters', 'id_form_request', $req_id)->row_array();
+			$resignation_date = !empty($resign['resignation_date']) ? full_indo_date($resign['resignation_date']) : '';
+			
+
+		}else{
+			$last_date = calculate_last_day($resign_date, $notice_period);
+			$date = strtotime($resign_date);
+			dumper($resign_date);
+			$resignation_date = date('d', $date)
+				. ' ' . $months[(int)date('n', $date)]
+				. ' ' . date('Y', $date);
+			
+		}
 		$join_date = decrypt($employee[0]->join_date);
 		$working_year = (new DateTime($join_date))->diff(new DateTime($last_date))->y;
 		if($working_year < 0){
 			$working_year = 0;
 		}
-		$working_mounth = (new DateTime($join_date))->diff(new DateTime($last_date))->m;
+		$working_month = (new DateTime($join_date))->diff(new DateTime($last_date))->m;
 		$complete_name = decrypt($employee[0]->complete_name);
 		$months = [
 			1 => 'Januari',
@@ -376,11 +408,7 @@ class Form extends Admin_Controller
 			12 => 'Desember',
 		];
 
-		$date = strtotime($resign_date);
 		$now = strtotime(date('Y-m-d'));
-		$resignation_date = date('d', $date)
-			. ' ' . $months[(int)date('n', $date)]
-			. ' ' . date('Y', $date);
 		$date_now = date('d', $now)
 			. ' ' . $months[(int)date('n', $now)]
 			. ' ' . date('Y', $now);
@@ -393,7 +421,7 @@ class Form extends Admin_Controller
 			'nik' => $employee[0]->nik,
 			'division' => decrypt($employee[0]->division),
 			'working_year' => (int) $working_year,
-			'working_month' => (int) $working_mounth,
+			'working_month' => (int) $working_month,
 			'division_head' => decrypt($employee[0]->divhead_name),
 		];
 		$html = $this->load->view(
@@ -516,12 +544,20 @@ class Form extends Admin_Controller
 		}
 		// Simpan PDF ke file, menggantikan file lama jika ada.
 		$pdf->Output($path, 'F');
-		$dataUpdate = [
-			'resignation_date' => date('Y-m-d', strtotime($resign_date)),
-			'last_date' => $last_date,
-			'file_path' => $filename,
-			'notes' => $notes,
-		];
+		if($is_hr_approver){
+			$dataUpdate = [
+				'last_date' => $last_date,
+				'file_path' => $filename,
+			];
+		}else{
+			$dataUpdate = [
+				'resignation_date' => date('Y-m-d', strtotime($resign_date)),
+				'last_date' => $last_date,
+				'last_date_user' => $last_date,
+				'file_path' => $filename,
+				'notes' => $notes,
+			];
+		}
 		$this->m_global->update('id_form_request',$req_id,'exit_clearance_resignation_letters', $dataUpdate);
 		$response = [
 			'status' => true,
@@ -615,15 +651,16 @@ class Form extends Admin_Controller
 		);
 		$notice_period = $this->m_global->find('exit_clearance_notice_periods', 'grade', $gol)->row()->month;
 		$last_date = calculate_last_day($resign_date, $notice_period);
+		$approval_req = $this->m_global->find('exit_clearance_approval_request', 'id_form_request', $req_id)->row_array();
 		$update_data = [
 			'resignation_date' => date('Y-m-d', strtotime($resign_date)),
 			'last_date' => $last_date,
+			'last_date_user' => $last_date,
 			'status' => 1,
 			'notes' => $notes,
 			'submitted_at' => date('Y-m-d H:i:s'),
 			'updated_at' => date('Y-m-d H:i:s'),
 		];
-
 		if ($this->m_global->update('id_form_request', $req_id, 'exit_clearance_resignation_letters', $update_data)) {
 			$this->m_global->update('id', $req_id, 'form_request', ['is_status' => 1]);
 			// type RESIGNATION_LETTER, EXIT_CLEARANCE
@@ -633,20 +670,30 @@ class Form extends Admin_Controller
 				'status' => 0,
 				'created_at' => date('Y-m-d H:i:s'),
 			);
-			$approval_req = $this->m_global->find('exit_clearance_approval_request', 'id_form_request', $req_id)->row_array();
+			
 			if(empty($approval_req)){
 				$approver_id = !empty($employee[0]->division_head) ? $employee[0]->division_head : $employe[0]->director;
-
+				$hr_support =  $this->m_global->find('exit_clearance_divisions', 'name', 'HR Support')->row_array();
+				$hr_app = $this->m_global->find('exit_clearance_division_pic', 'id_ec_division', $hr_support['id'])->row_array();
 				$step = [[
 					'id_approver' => decrypt($approver_id),
 					'sequence' => 1,
 					'status' => 0,
 					'created_at' => date('Y-m-d H:i:s'),
+				],
+				[
+					'id_approver' => $hr_app['id_employee'],
+					'sequence' => 2,
+					'status' => 0,
+					'created_at' => date('Y-m-d H:i:s'),
 				]];
 				$this->form_model->createApproval($approval, $step);
 				$role = $this->m_global->find('exit_clearance_roles', 'code', 'DVH')->row_array();
+				$hr = $this->m_global->find('exit_clearance_roles', 'code', 'HRS')->row_array();
 				$this->form_model->assignRoles(decrypt($approver_id), $role['id']);
+				$this->form_model->assignRoles($hr_app['id_employee'], $hr['id']);
 			}else{
+				$next_app = $this->m_global->getRow('*', 'exit_clearance_approval_steps', ['id_approval_req' => $approval_req['id'], 'status' => 2]);
 				$this->form_model->updateStatusApproval($req_id);
 			}
 			$path = FCPATH . 'assets/documents/document_resignation/'.$employee_id.'/resignation_letter/qrcode.png';
@@ -671,9 +718,14 @@ class Form extends Admin_Controller
 			$params['imagetmp'] 	= $config['imagedir'];
 			$this->ciqrcode->generate($params);
 			$this->generate_resignation_letter_pdf($resignation_letter['id_form_request']);
-			unlink($path);
-			$email_data = $this->form_model->getDataRLEmail($resignation_letter['id']);
-			$approver_email = $this->m_global->find('v_hris_employee_updated', 'nik', $email_data['id_approver'])->row_array();
+
+			$email_data = $this->form_model->getDataRLEmail($resignation_letter['id'],true);
+			if(empty($approval_req)){
+				$approver_email = $this->m_global->find('v_hris_employee_updated', 'nik', $email_data['id_approver'])->row_array();
+			}else{
+				$approver_email = $this->m_global->find('v_hris_employee_updated', 'nik', $next_app['id_approver'])->row_array();
+			}
+			
 			$dataEmail =[
 				'div_head_name' => decrypt($approver_email['complete_name']),
 				'req_number' => $email_data['request_number'],
@@ -689,7 +741,7 @@ class Form extends Admin_Controller
 			$html  = $this->load->view('services/email/rl_division_head_approval_request', $dataEmail, TRUE);
 			$data_email = [
 				'app_name'          => 'HRIS',
-				'email_to'          => 'luffi.utomo@ibsmulti.com',
+				'email_to'          => 'ditha.damayanti@ibsmulti.com', //decrypt($approver_email['email']),
 				'created_by'        => $data['header']->email ?: ($this->email ?: ""),
 				'email_subject'     => "[HRIS-EC] Resignation Letter Approval Request",
 				'email_body'        => $html,
@@ -707,6 +759,7 @@ class Form extends Admin_Controller
 					$this->logs('Request Approval RL', $resignation_letter['id'], 'Failed to send Email to Division Head');
 				}
 			}
+
 			$response = [
 				'status' => true,
 				'message' => 'Resignation letter updated successfully.',
@@ -1177,9 +1230,9 @@ class Form extends Admin_Controller
 		}
 		// dumper($complete);
 		// dumper($id_ec);
-		
-		if($complete === true){
-			$exit = $this->m_global->find('exit_clearance', 'id', $exit_form['id_exit_clearance'])->row_array();
+		$exit = $this->m_global->find('exit_clearance', 'id', $exit_form['id_exit_clearance'])->row_array();
+		if($complete === true && (int)$exit['status'] !== 0){
+			
 			$rl = $this->m_global->find('exit_clearance_resignation_letters', 'id_form_request', $exit['id_form_request'])->row_array();
 			$id_app = $this->form_model->getReviseStep($exit['id_form_request']);
 			foreach($id_app as $ip){
@@ -1207,7 +1260,7 @@ class Form extends Admin_Controller
 					$htmlinfo =  $this->load->view('services/email/EC_DivisonHeadApprovalRequest', $dataEmail, TRUE);
 					$data_email_info = [
 						'app_name'          => 'HRIS',
-						'email_to'          => 'fathur.rosi@ibsmulti.com',//decrypt($app['email']),
+						'email_to'          => 'ditha.damayanti@ibsmulti.com',//decrypt($app['email']),
 						'created_by'        => $data['header']->email ?: ($this->email ?: ""),
 						'email_subject'     => "[HRIS-EC] Exit Clearance Approval Request",
 						'email_body'        => $htmlinfo,
@@ -1503,6 +1556,10 @@ class Form extends Admin_Controller
 	public function home_exit_clearance($id)
 	{
 		$data = $this->getHeaderInfo($id,"Exit Clearance");
+		$app_req = $this->m_global->getRow('*', 'exit_clearance_approval_request', ['id_form_request' => $data['header']['id_form_request'], 'approval_type' => 'EXIT_CLEARANCE']);
+		$current_step = $this->form_model->checkAppStep($app_req['id']);
+		$my_step = $this->m_global->getRow('*','exit_clearance_approval_steps', ['id_approval_req' => $app_req['id'], 'id_approver' => $this->emp_nik]);
+		$data['is_my_step'] = (int)$current_step['sequence'] === (int)$my_step['sequence'];
 		$id_encode = encode_url($data['form_request']['id']);
 		$form_exit = $this->m_global->find('form_exit_clearance','id_exit_clearance',$data['header']['id'])->result_array();
 		$formtype = $this->m_global->find('exit_clearance_form_types')->result_array();
@@ -1540,6 +1597,9 @@ class Form extends Admin_Controller
 		$is_hr_head = (!$is_user && (!empty($div_user) && (int)$div_user['id_ec_division'] === 7) && ((int)$role_user['id_role'] === 1 )) ? true : false;
 
 		$data['can_approve'] = $is_devhead === true || $is_hr_head === true ? true : false;
+		$data['is_user'] = $is_user;
+		$status_app = $this->form_model->getStatusApproveByUserId($data['form_request']['id']);
+		$data['is_approve'] = (int)$status_app['status'] === 1 ? true : false;
 		foreach($formtype as $type)
 		{
 			$id_form_type = $type['id'];
@@ -1590,7 +1650,14 @@ class Form extends Admin_Controller
 		]);
 		$data['form_handover'] = $EH_form;
 		$handovers = $this->m_global->find('exit_clearance_handovers', 'id_form', $EC_form['id'])->row_array();
-		$data['select_pic'] = $this->form_model->getEmployeeAssign($handovers['id']);
+		$select_pic = $this->form_model->getEmployeeAssign($handovers['id']);
+		
+		foreach ($select_pic as $pic) {
+			if((int)$pic['id_employee'] !== 0) {
+				$new_pic[] = $pic;
+			}
+		}
+		$data['select_pic'] = $new_pic ?? [];
 		$pics = $this->form_model->getEmployeeAssign($handovers['id'], 1);
 		foreach ($pics as &$pic) {
 			$pic['word_status'] = (int) $pic['status'] === 1 ? 'Pending' : 'Complete';
@@ -1612,7 +1679,83 @@ class Form extends Admin_Controller
 		$name = $this->input->post('name');
 		$email = $this->input->post('email');
 		$description = $this->input->post('description');
-		$id_handover = $this->input->post('id_handover');
+		$id_handover = $this->input->post('parent_handover_id') ?: $this->input->post('id_handover');
+		if (!in_array($pic_type, ['employee', 'non_employee'], true)) {
+			return $this->output
+				->set_content_type('application/json')
+				->set_status_header(400)
+				->set_output(json_encode([
+					'status' => false,
+					'message' => 'Invalid PIC type.',
+				]));
+		}
+
+		$handover = $this->db->select('h.id, fr.employee_id')
+			->from('exit_clearance_handovers h')
+			->join('form_exit_clearance fe', 'fe.id = h.id_form')
+			->join('exit_clearance ec', 'ec.id = fe.id_exit_clearance')
+			->join('form_request fr', 'fr.id = ec.id_form_request')
+			->where('h.id', $id_handover)
+			->get()
+			->row_array();
+
+		if (empty($handover)) {
+			return $this->output
+				->set_content_type('application/json')
+				->set_status_header(404)
+				->set_output(json_encode([
+					'status' => false,
+					'message' => 'Handover not found.',
+				]));
+		}
+
+		$temporary_file_path = null;
+		$directory = null;
+		if (isset($_FILES['document_handover']) && $_FILES['document_handover']['name'] !== '') {
+			$employee_nik = (string)$handover['employee_id'];
+			if (!preg_match('/^[A-Za-z0-9_-]+$/', $employee_nik)) {
+				return $this->output
+					->set_content_type('application/json')
+					->set_status_header(400)
+					->set_output(json_encode([
+						'status' => false,
+						'message' => 'Invalid employee NIK for document storage.',
+					]));
+			}
+
+			$directory = FCPATH . 'assets/documents/document_resignation/' . $employee_nik . '/exit_clearance/exit_handover/';
+			if (!is_dir($directory) && !mkdir($directory, 0775, true) && !is_dir($directory)) {
+				return $this->output
+					->set_content_type('application/json')
+					->set_status_header(500)
+					->set_output(json_encode([
+						'status' => false,
+						'message' => 'Unable to create the handover document directory.',
+					]));
+			}
+
+			$temporary_file_name = 'handover_upload_' . uniqid() . '.pdf';
+			$config = [
+				'upload_path' => $directory,
+				'allowed_types' => 'pdf',
+				'file_name' => $temporary_file_name,
+				'overwrite' => false,
+				'max_size' => 20000,
+			];
+			$this->load->library('upload');
+			$this->upload->initialize($config, true);
+
+			if (!$this->upload->do_upload('document_handover')) {
+				return $this->output
+					->set_content_type('application/json')
+					->set_status_header(400)
+					->set_output(json_encode([
+						'status' => false,
+						'message' => trim(strip_tags($this->upload->display_errors())),
+					]));
+			}
+			$temporary_file_path = $directory . $temporary_file_name;
+		}
 		
 		if($pic_type === 'employee'){
 			$data = [
@@ -1643,9 +1786,20 @@ class Form extends Admin_Controller
 				'email' => $email,
 				'created_at' => date('Y-m-d H:i:s')
 			];
+		}else{
+			return $this->output
+				->set_content_type('application/json')
+				->set_status_header(400)
+				->set_output(json_encode([
+					'status' => false,
+					'message' => 'Invalid PIC type.',
+				]));
 		}
-		$save = $this->form_model->savePicHandover($pic_type, $data);
-		if($save === false){
+		$id_saved_pic = $this->form_model->savePicHandover($pic_type, $data);
+		if($id_saved_pic === false){
+			if ($temporary_file_path !== null && file_exists($temporary_file_path)) {
+				unlink($temporary_file_path);
+			}
 			return $this->output
 				->set_content_type('application/json')
 				->set_status_header(500)
@@ -1653,6 +1807,56 @@ class Form extends Admin_Controller
 					'status' => false,
 					'message' => 'Failed to save handover data.',
 				]));
+		}
+		if ($temporary_file_path !== null) {
+			$file_path = 'handover_' . $id_saved_pic . '.pdf';
+			$target_file_path = $directory . $file_path;
+			$backup_file_path = null;
+
+			if (file_exists($target_file_path)) {
+				$backup_file_path = $target_file_path . '.' . uniqid() . '.bak';
+				if (!rename($target_file_path, $backup_file_path)) {
+					unlink($temporary_file_path);
+					return $this->output
+						->set_content_type('application/json')
+						->set_status_header(500)
+						->set_output(json_encode([
+							'status' => false,
+							'message' => 'Unable to replace the existing handover document.',
+						]));
+				}
+			}
+
+			if (!rename($temporary_file_path, $target_file_path)) {
+				if ($backup_file_path !== null) {
+					rename($backup_file_path, $target_file_path);
+				}
+				return $this->output
+					->set_content_type('application/json')
+					->set_status_header(500)
+					->set_output(json_encode([
+						'status' => false,
+						'message' => 'Unable to store the handover document.',
+					]));
+			}
+
+			if (!$this->form_model->updatePicHandoverFile($id_saved_pic, $file_path)) {
+				unlink($target_file_path);
+				if ($backup_file_path !== null) {
+					rename($backup_file_path, $target_file_path);
+				}
+				return $this->output
+					->set_content_type('application/json')
+					->set_status_header(500)
+					->set_output(json_encode([
+						'status' => false,
+						'message' => 'Failed to save handover document details.',
+					]));
+			}
+
+			if ($backup_file_path !== null) {
+				unlink($backup_file_path);
+			}
 		}
 		return $this->output
 			->set_content_type('application/json')
@@ -1743,6 +1947,7 @@ class Form extends Admin_Controller
 		$id_exit_clearance = $this->input->post('id_exit_clearance');
 		$status = $this->input->post('status');
 		$exit_clearance = $this->m_global->find('exit_clearance', 'id', $id_exit_clearance)->row_array();
+		$type_ec = $this->m_global->find('exit_clearance_form_types', 'code', 'EC')->row_array();
 		if (empty($exit_clearance)) {
 			return $this->output
 				->set_content_type('application/json')
@@ -1753,6 +1958,11 @@ class Form extends Admin_Controller
 				]));
 		}
 		$forms = $this->m_global->find('form_exit_clearance', 'id_exit_clearance', $id_exit_clearance)->result_array();
+		$form_ec = $this->m_global->getRow('*', 'form_exit_clearance', [
+			'id_exit_clearance' => $exit_clearance['id'],
+			'id_form_type' => $type_ec['id'],
+		]);
+		
 		foreach($forms as $form){
 			$file_path = (int)$form['id_form_type'] === 1 ? 'exit_clearance.pdf' : ((int)$form['id_form_type'] === 2 ? 'exit_handover.pdf' : 'exit_interview.pdf');
 			if((int)$status !== 0){
@@ -1770,11 +1980,7 @@ class Form extends Admin_Controller
 			}
 			
 		}
-		if((int)$status !== 0){
-			$this->getItemExitHandover($id_exit_clearance);
-			$this->getItemExitInterview($id_exit_clearance);
-			$this->getItemExitClearance($id_exit_clearance);
-		}
+		
 		if((int)$status === 0){
 			$check_can_edit = $this->form_model->checkCanEdit($exit_clearance['id_form_request']);
 			if($check_can_edit === false){
@@ -1798,12 +2004,22 @@ class Form extends Admin_Controller
 					'message' => 'Failed to update exit clearance status.',
 				]));
 		}
+		if((int)$status !== 0){
+			$this->getItemExitHandover($id_exit_clearance);
+			$this->getItemExitInterview($id_exit_clearance);
+			$this->getItemExitClearance($id_exit_clearance);
+		}
 		if((int)$status === 1){
 			$pic_handover = $this->form_model->getEmailEC($exit_clearance['id_form_request'], true);
 			$rl = $this->m_global->find('exit_clearance_resignation_letters', 'id_form_request', $exit_clearance['id_form_request'])->row_array();
 			$email_data = $this->form_model->getDataRLEmail($rl['id']);
 			$notes_history = $this->inbox_model->getNotesRL($exit_clearance['id'], 'id_exit_clearance');
-			
+			$notes = $this->form_model->getNotesSection($form_ec['id']);
+			foreach($notes as $n){
+				if((string)$n['id_employee'] === (string)$this->emp_nik && (int)$n['id_section'] === 1){
+					$list_note[] = $n;
+				}
+			}
 			foreach($pic_handover as $pic){
 				$dataEmail =[
 					'pic_name' => decrypt($pic['complete_name']),
@@ -1813,14 +2029,14 @@ class Form extends Admin_Controller
 					'position_name' => decrypt($email_data['position']),
 					'module' => 'Exit Clearance',
 					'resign_date' => indo_date($email_data['last_date']),
-					'notes' => $email_data['notes'],
+					'notes' => $list_note[0]['note'] ?? '-',
 					'status' => 'Waiting for Verification',
 					'notes_history' => $notes_history
 				];
 				$htmlinfo =  $this->load->view('services/email/EC_PIC_HandoverVerificationRequest', $dataEmail, TRUE);
 				$data_email_info = [
 					'app_name'          => 'HRIS',
-					'email_to'          => decrypt($pic['email']),
+					'email_to'          =>  'ditha.damayanti@ibsmulti.com',//decrypt($pic['email']),
 					'created_by'        => $data['header']->email ?: ($this->email ?: ""),
 					'email_subject'     => "[HRIS-EC] Exit Clearance Verification Request",
 					'email_body'        => $htmlinfo,
@@ -6917,7 +7133,7 @@ class Form extends Admin_Controller
 	{
 		$id_form_request = decode_url($id);
 		$get_approval_list = $this->form_model->getApprovalECReq($id_form_request);
-		
+		// dumper($get_approval_list);
 		$data = $this->getHeaderInfo($id, "Exit Clearance");
 		$type = $this->m_global->find('exit_clearance_form_types', 'code', 'EC')->row_array();
 		$form = $this->m_global->getRow('*', 'form_exit_clearance', ['id_exit_clearance' => $data['header']['id'], 'id_form_type' => $type['id']]);
@@ -6925,7 +7141,7 @@ class Form extends Admin_Controller
 		$pic_hand = $this->form_model->getEmployeeAssign($handover['id'], 1);
 		$id_pic = array_column($pic_hand, 'id_employee');
 		foreach($get_approval_list as &$app){
-			if(in_array($app['nik'], $id_pic) && ($app['division_name'] == "" && $app['division_name'] == null)){
+			if(in_array($app['nik'], $id_pic) && ((int)$app['id_section'] === 1)){
 				$app['division_name'] = "PIC Hand Over";
 			}
 			if(!in_array($app['nik'], $id_pic) && ($app['division_name'] == "" && $app['division_name'] == null))
@@ -7376,8 +7592,38 @@ class Form extends Admin_Controller
 		if(empty($missing_form_types) && empty($form_not_save)){
 			$complete = true;
 		}
+		$pic = $this->m_global->find('exit_clearance_approval_steps', 'id_approval_req', $app_ec[0]['id'])->result_array();
+		$pic_hand = $this->form_model->getEmployeeAssign($id_handover, 1);
+
+		$nik_pic = array_column($pic, 'id_approver');
+		$nik_pic_hand = array_column($pic_hand, 'nik');
+
+		$pic_add = array_diff($nik_pic_hand, $nik_pic);
+		$pic_add = array_values($pic_add);
+		
+		foreach($pic_add as $nik){
+			$data_pic_add[] = [
+				'id_approval_req' => $app_ec[0]['id'],
+				'id_approver' => $nik,
+				'unit_code' => 1,
+				'sequence' => 1,
+				'status' => 0,
+				'created_at' => date('Y-m-d H:i:s'),
+			];
+		}
+		// dumper($forms_not_submitted);
+		if(empty($forms_not_submitted)){
+			// dumper("masuk sini");
+			$update = $this->form_model->updateApprovalStep($app_ec[0]['id'],2,1,$data_pic_add ?? [],$complete ?? null);
+		}else{
+			$update = $this->form_model->updateApprovalStep($app_ec[0]['id'],2, 2,$data_pic_add ?? [],$complete ?? null);
+		}
 		if($complete === true){
 			$exit = $this->m_global->find('exit_clearance', 'id', $form_exit['id_exit_clearance'])->row_array();
+			$form_ec = $this->m_global->getRow('*', 'form_exit_clearance', [
+				'id_exit_clearance' => $exit['id'],
+				'id_form_type' => $ec_type['id'],
+			]);
 			$rl = $this->m_global->find('exit_clearance_resignation_letters', 'id_form_request', $exit['id_form_request'])->row_array();
 			$id_app = $this->form_model->getReviseStep($exit['id_form_request']);
 			foreach($id_app as $ip){
@@ -7400,12 +7646,21 @@ class Form extends Admin_Controller
 						'resign_date' => indo_date($email_data['last_date']),
 						'notes' => $email_data['notes'],
 						'status' => $approver_unit_code ? 'Waiting for Verification' : 'Waiting for Approval',
-						'notes_history' => $notes_history
+						'notes_history' => $notes_history['note']
 					];
-					$htmlinfo =  $this->load->view('services/email/EC_PIC_HandoverVerificationRequest', $dataEmail, TRUE);
+					if($approver_unit_code !== null){
+						$note = $this->form_model->getLastNoteSection($form_ec['id'], $approver_unit_code, $this->emp_nik);
+						$dataEmail['notes'] = $note['note'] ?? '-';
+					}
+					if($approver_unit_code === null){
+						$htmlinfo =  $this->load->view('services/email/EC_DivisonHeadApprovalRequest', $dataEmail, TRUE);
+					}else{
+						$htmlinfo =  $this->load->view('services/email/EC_PIC_HandoverVerificationRequest', $dataEmail, TRUE);
+					}
+					
 					$data_email_info = [
 						'app_name'          => 'HRIS',
-						'email_to'          => 'fathur.rosi@ibsmulti.com',//decrypt($app['email']),
+						'email_to'          => 'ditha.damayanti@ibsmulti.com',//decrypt($app['email']),
 						'created_by'        => $data['header']->email ?: ($this->email ?: ""),
 						'email_subject'     => $approver_unit_code ? "[HRIS-EC] Exit Clearance Verification Request" : "[HRIS-EC] Exit Clearance Approval Request",
 						'email_body'        => $htmlinfo,
@@ -7426,32 +7681,6 @@ class Form extends Admin_Controller
 			}
 			
 		}
-		$pic = $this->m_global->find('exit_clearance_approval_steps', 'id_approval_req', $app_ec[0]['id'])->result_array();
-		$pic_hand = $this->form_model->getEmployeeAssign($id_handover, 1);
-
-		$nik_pic = array_column($pic, 'id_approver');
-		$nik_pic_hand = array_column($pic_hand, 'nik');
-
-		$pic_add = array_diff($nik_pic_hand, $nik_pic);
-		$pic_add = array_values($pic_add);
-
-		foreach($pic_add as $nik){
-			$data_pic_add[] = [
-				'id_approval_req' => $app_ec[0]['id'],
-				'id_approver' => $nik,
-				'unit_code' => 1,
-				'sequence' => 1,
-				'status' => 0,
-				'created_at' => date('Y-m-d H:i:s'),
-			];
-		}
-		// dumper($forms_not_submitted);
-		if(empty($forms_not_submitted)){
-			$update = $this->form_model->updateApprovalStep($app_ec[0]['id'],2,1,$data_pic_add ?? [],$complete ?? null);
-		}else{
-			$update = $this->form_model->updateApprovalStep($app_ec[0]['id'],2, 2,$data_pic_add ?? [],$complete ?? null);
-		}
-
 		if($update === false){
 			return $this->output
 				->set_content_type('application/json')
@@ -7462,6 +7691,7 @@ class Form extends Admin_Controller
 				]));
 		}
 		$this->getItemExitHandover($form_exit['id_exit_clearance']);
+		
 		return $this->output
 			->set_content_type('application/json')
 			->set_status_header(200)
@@ -7505,12 +7735,11 @@ class Form extends Admin_Controller
 				->set_status_header(400)
 				->set_output(json_encode($response));
 		}
-		
+		$form_exit = $this->m_global->find('form_exit_clearance', 'id_exit_clearance', $exit_clearance['id'])->result_array();
+		$ec_form = array_values(array_filter($form_exit, function ($form) {
+			return (int)$form['id_form_type'] === 1;
+		}));
 		if($status === 'Revised'){
-			$form_exit = $this->m_global->find('form_exit_clearance', 'id_exit_clearance', $exit_clearance['id'])->result_array();
-			$ec_form = array_values(array_filter($form_exit, function ($form) {
-				return (int)$form['id_form_type'] === 1;
-			}));
 			$form_Section = $this->m_global->find('exit_clearance_form_sections', 'id_exit_form', $ec_form[0]['id'])->result_array();
 			
 			foreach($form_exit as $f){
@@ -7555,7 +7784,7 @@ class Form extends Admin_Controller
 			'position_name' => decrypt($email_data['position']),
 			'module' => 'Exit Clearance',
 			'resign_date' => indo_date($email_data['last_date']),
-			'notes' => $email_data['notes'],
+			'notes' => '-',
 			'status' => $status === 'revised' ? 'Revised' : 'Approved',
 			'notes_history' => $notes_history
 		];
@@ -7614,7 +7843,7 @@ class Form extends Admin_Controller
 						'position_name' => decrypt($email_data['position']),
 						'module' => 'Exit Clearance',
 						'resign_date' => indo_date($email_data['last_date']),
-						'notes' => $email_data['notes'],
+						'notes' => '-',
 						'status' => 'Waiting for Approval',
 						'notes_history' => $notes_history
 					];
@@ -7622,12 +7851,14 @@ class Form extends Admin_Controller
 						$htmlinfoNext = $this->load->view('services/email/EC_DivisonHeadApprovalRequest', $dataEmailNext, TRUE);
 						$subjectNext = "[HRIS-EC] Exit Clearance Approval Request";
 					}else{
+						$note_next = $this->form_model->getLastNoteSection($ec_form[0]['id'], $unit_code, $email_data['employee_id']);
+						$dataEmailNext['notes'] = $note_next['note'] ?? '-';
 						$htmlinfoNext = $this->load->view($template, $dataEmailNext, TRUE);
 						$subjectNext = "[HRIS-EC] Exit Clearance Verification Request";
 					}
 					$data_email_info_next = [
 						'app_name'          => 'HRIS',
-						'email_to'          => 'fathur.rosi@ibsmulti.com',//decrypt($appr['email']),
+						'email_to'          => 'ditha.damayanti@ibsmulti.com',//decrypt($appr['email']),
 						'created_by'        => $data['header']->email ?: ($this->email ?: ""),
 						'email_subject'     => $subjectNext,
 						'email_body'        => $htmlinfoNext,
@@ -7659,13 +7890,13 @@ class Form extends Admin_Controller
 								'position_name' => decrypt($email_data['position']),
 								'module' => 'Exit Clearance',
 								'resign_date' => indo_date($email_data['last_date']),
-								'notes' => $email_data['notes'],
+								'notes' => '-',
 								'status' => 'Full Approved',
 								'notes_history' => $notes_history
 							];
 							$data_email_info_next = [
 								'app_name'          => 'HRIS',
-								'email_to'          => 'fathur.rosi@ibsmulti.com',//decrypt($h['email']),
+								'email_to'          => 'ditha.damayanti@ibsmulti.com',//decrypt($h['email']),
 								'created_by'        => $data['header']->email ?: ($this->email ?: ""),
 								'email_subject'     => '[HRIS-EC] Exit Clearance Information Full Approved',
 								'email_body'        => $this->load->view('services/email/ECInformationFullApprovedtoHRGADivhead', $dataEmailNext, TRUE),
@@ -7689,7 +7920,7 @@ class Form extends Admin_Controller
 		}
 		$data_email_info = [
 			'app_name'          => 'HRIS',
-			'email_to'          => $email_data['created_by'],
+			'email_to'          => 'ditha.damayanti@ibsmulti.com',//$email_data['created_by'],
 			'created_by'        => $data['header']->email ?: ($this->email ?: ""),
 			'email_subject'     => $subject,
 			'email_body'        => $htmlinfo,
@@ -7798,6 +8029,7 @@ class Form extends Admin_Controller
 			}else if(isset($a['id_section'])){
 				$approval_list[$a['id_section']] = $a;
 			}else{
+				$a['tanggal_clearance'] = (int)$a['status'] === 1 ? $a['tanggal_clearance'] : '';
 				$a['position'] = decrypt($a['position']);
 				$a['division'] = decrypt($a['division']);
 				$a['name'] = decrypt($a['name']);
@@ -7846,7 +8078,7 @@ class Form extends Admin_Controller
 					foreach ($approval_list[$sec_id] as $p) {
 						// Clone question untuk tiap PIC
 						$q_pic = $q;
-						$q_pic['tanggal_clearance'] = $p['tanggal_clearance'] != null ? indo_date($p['tanggal_clearance']) : '';
+						$q_pic['tanggal_clearance'] = $p['tanggal_clearance'] != null ? full_indo_date($p['tanggal_clearance']) : '';
 						$q_pic['receiver_name'] = decrypt($p['name']) ?? "";
 						$q_pic['receiver_status'] = (int)$p['status'] === 1 ? "Approved" : ''; 
 						
@@ -7854,7 +8086,7 @@ class Form extends Admin_Controller
 					}
 				} else {
 					// Untuk Section 2, 3, 4, 5 (Baris Biasa)
-					$q['tanggal_clearance'] = $q['tanggal_clearance'] != null ? indo_date($q['tanggal_clearance']) : '';
+					$q['tanggal_clearance'] = $q['tanggal_clearance'] != null ? full_indo_date($q['tanggal_clearance']) : '';
 					$q['receiver_status'] = (int)$q['receiver_status'] === 1 ? "Approved" : ''; 
 					$data['form'][$sec_id]['questions'][] = $q;
 				}
@@ -8112,6 +8344,7 @@ class Form extends Admin_Controller
 			}else if(isset($a['id_section'])){
 				$approval_list[$a['id_section']] = $a;
 			}else{
+				$a['tanggal_clearance'] = (int)$a['status'] === 1 ? $a['tanggal_clearance'] : '';
 				$a['position'] = decrypt($a['position']);
 				$a['division'] = decrypt($a['division']);
 				$a['name'] = decrypt($a['name']);
@@ -8265,8 +8498,8 @@ class Form extends Admin_Controller
 			unlink($path_out);
 		}
 		// make view output in browser
-		// $pdf->Output($filename, 'I');
-		$pdf->Output($path_out, 'F');
+		//  $pdf->Output($filename, 'I');
+		 $pdf->Output($path_out, 'F');
 	}
 	public function reference_letter($id)
 	{
@@ -8279,7 +8512,7 @@ class Form extends Admin_Controller
 	public function view_reference_letter($employee_id, $filename)
 	{
 		// $file_path = FCPATH . 'assets/documents/document_resignation/' . $employee_id . '/resignation_letter/' . $filename;
-		$file_path = FCPATH . 'assets/documents/document_resignation/' . $employee_id . '/reference_letter/' . $filename;
+		$file_path = FCPATH . 'assets/documents/document_resignation/' . $employee_id . '/' . $filename;
 		if (!file_exists($file_path)) {
 			show_404();
 			return;

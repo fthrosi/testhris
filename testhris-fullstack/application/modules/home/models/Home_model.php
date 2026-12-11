@@ -97,9 +97,31 @@ class Home_model extends CI_Model {
 	{
 		$this->db->select('
 			fr.*,
-			rl.status AS rl_status,
-			ec.status AS ec_status
-		');
+			CASE
+				WHEN EXISTS (
+					SELECT 1
+					FROM exit_clearance_approval_request ar
+					INNER JOIN exit_clearance_approval_steps s
+						ON s.id_approval_req = ar.id
+					WHERE ar.id_form_request = rl.id_form_request
+						AND ar.approval_type = \'RESIGNATION_LETTER\'
+						AND s.status = 2
+				) THEN 2
+				ELSE rl.status
+			END AS rl_status,
+			CASE
+				WHEN EXISTS (
+					SELECT 1
+					FROM exit_clearance_approval_request ar
+					INNER JOIN exit_clearance_approval_steps s
+						ON s.id_approval_req = ar.id
+					WHERE ar.id_form_request = ec.id_form_request
+						AND ar.approval_type = \'EXIT_CLEARANCE\'
+						AND s.status = 2
+				) THEN 2
+				ELSE ec.status
+			END AS ec_status
+		', false);
 
 		$this->db->from('form_request fr');
 

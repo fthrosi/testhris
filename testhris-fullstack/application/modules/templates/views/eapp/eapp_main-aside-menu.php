@@ -597,28 +597,28 @@
                     <span class="nk-ibx-label-text">TM - Office Location</span>
                 </a>
             </li>
-            <li <?php echo ($this->uri->segment(2) == 'm') ? 'class="active"' : ''; ?>>
-                <a href="<?= site_url('report/time_management_logs'); ?>">
-                    <span class="nk-ibx-label-dot dot dot-xl dot-label bg-info"></span>
-                    <span class="nk-ibx-label-text">Log Activity</span>
-                </a>
-            </li>
-            <li <?php echo ($this->uri->segment(2) == 'm') ? 'class="active"' : ''; ?>>
+             <li <?php echo ($this->uri->segment(2) == 'm') ? 'class="active"' : ''; ?>>
                 <a href="<?= site_url('master/question_exit_clearance'); ?>">
                     <span class="nk-ibx-label-dot dot dot-xl dot-label bg-info"></span>
-                    <span class="nk-ibx-label-text">Question Exit Clearance</span>
+                    <span class="nk-ibx-label-text">EC - Question Exit Clearance</span>
                 </a>
             </li>
             <li <?php echo ($this->uri->segment(2) == 'm') ? 'class="active"' : ''; ?>>
                 <a href="<?= site_url('master/notice_period'); ?>">
                     <span class="nk-ibx-label-dot dot dot-xl dot-label bg-info"></span>
-                    <span class="nk-ibx-label-text">Notice Period</span>
+                    <span class="nk-ibx-label-text">EC - Notice Period</span>
                 </a>
             </li>
             <li <?php echo ($this->uri->segment(2) == 'm') ? 'class="active"' : ''; ?>>
                 <a href="<?= site_url('master/pic_division'); ?>">
                     <span class="nk-ibx-label-dot dot dot-xl dot-label bg-info"></span>
-                    <span class="nk-ibx-label-text">Pic Division</span>
+                    <span class="nk-ibx-label-text">EC - Pic Division</span>
+                </a>
+            </li>
+            <li <?php echo ($this->uri->segment(2) == 'm') ? 'class="active"' : ''; ?>>
+                <a href="<?= site_url('report/time_management_logs'); ?>">
+                    <span class="nk-ibx-label-dot dot dot-xl dot-label bg-info"></span>
+                    <span class="nk-ibx-label-text">Log Activity</span>
                 </a>
             </li>
         </ul>

@@ -8,26 +8,30 @@
     $notes = $form['note'] ?? [];
     $saved = (int)$form['status'] === 1;
     $class = $saved ? 'disabled' : '';
+    $text = (int)$my_app_status === 0 ? 'Waiting Approval' : ((int)$my_app_status === 1 ? 'Approved' : 'Revised');
+    $background = (int)$my_app_status === 0 ? '#0d6efd' : ((int)$my_app_status === 1 ? '#198754' : '#ffc107');
 ?>
 <div style="padding: 1rem; display: flex; flex-direction: column; gap: 1rem; overflow-y: auto; height: 100%;">
     <div style="display:flex; flex-direction:column; gap: 1rem;">
-        <div class="title-section-resign" style="border-bottom: 2px solid #f9ca24 !important;">
+        <div class="title-section-resign" style="border-bottom: 2px solid #f9ca24 !important; width: 100%; display: flex; justify-content: space-between; align-items: center;">
                 <div class="title-step-resign">
                     Exit Clearance
                 </div>
+                <div class="wrap-icon-status">
+                    <div id="status" style="background-color: <?= $background; ?>; color: #ffffff; padding: 0.2rem 0.5rem; border-radius: 0.5rem;" >
+                        <span id="flag-text-<?= $section['id']; ?>"><?= $text; ?></span>
+                    </div>
+                </div>
         </div>
         <div class="wrap-section" id="section-form" data-section-id="<?= $form['id']; ?>" data-section-name="<?= $form['name']; ?>" >
-            <div class="section-header" id="heading-<?= $form['id']; ?>">
+            <!-- <div class="section-header" id="heading-<?= $form['id']; ?>">
                 <h7 style="font-weight: 600;"><?= html_escape($form['name']); ?></h7>  
-                <!-- <div class="wrap-icon-status">
-                    <div id="flag-<?= $form['id']; ?>" class=" <?= $saved ? 'save' : 'unsave'; ?>">
-                        <i class="fa-solid fa-check"></i>
-                        <span id="flag-text-<?= $section['id']; ?>"><?= $saved ? 'Saved' : 'Unsaved'; ?></span>
+                <div class="wrap-icon-status">
+                    <div id="status" style="background-color: <?= $background; ?>; color: <?= $font_color; ?>; padding: 0.2rem 0.5rem; border-radius: 0.5rem;" >
+                        <span id="flag-text-<?= $section['id']; ?>"><?= $text; ?></span>
                     </div>
-                    <i class="fa-solid fa-angle-right icon-acc"></i>
-                </div> -->
-            
-            </div>
+                </div>
+            </div> -->
             <div
                 id="section-<?= $form['id']; ?>"
             >
@@ -153,7 +157,7 @@
                             ?>
                             <div class="input-with-label" style="margin-top: 10px;">
                                 <label style="margin: 0;" for="note-<?= $form['id']; ?>"><?= $is_requestor_note ? 'Note Requestor' : 'Note Approve - ' . $name ?></label>
-                                <textarea class="<?= $class_note; ?>" style="width: 100%; height:70px; padding: 0.5rem;" maxlength="255" type="text" id="note-<?= $note['id']; ?>" name="<?= $note['is_my_note'] ? 'my-note' : 'note-other' ?>"><?= html_escape($note['note']); ?></textarea>
+                                <textarea class="<?= $class_note; ?>" <?= (int)$my_app_status !== 0 ? 'disabled' : ''; ?> style="width: 100%; height:70px; padding: 0.5rem;" maxlength="255" type="text" id="note-<?= $note['id']; ?>" name="<?= $note['is_my_note'] ? 'my-note' : 'note-other' ?>"><?= html_escape($note['note']); ?></textarea>
                             </div>
                         <?php endforeach; ?>
                     <?php endif; ?>
@@ -202,6 +206,9 @@
                             <th rowspan="2" class="text-center align-middle col-email">
                                 Email
                             </th>
+                            <th rowspan="2" class="text-center align-middle col-email">
+                                Action
+                            </th>
                         </tr>
 
                         <tr>
@@ -215,6 +222,11 @@
                             <?php $no = 1; ?>
 
                             <?php foreach ($select_pic as $row): ?>
+                                <?php
+                                    $documentUrl = !empty($row['file_path'])
+                                        ? base_url('assets/documents/document_resignation/' . rawurlencode((string)($form_request['employee_id'] ?? '')) . '/exit_clearance/exit_handover/' . rawurlencode(basename($row['file_path'])))
+                                        : '';
+                                ?>
                                 <tr>
                                     <td class="text-center">
                                         <?= $no++ ?>
@@ -243,6 +255,25 @@
                                     <td>
                                         <?= htmlspecialchars(strtoupper($row['email'])) ?>
                                     </td>
+                                    <td>
+                                        <?php if ($documentUrl): ?>
+                                            <a
+                                                href="<?= htmlspecialchars($documentUrl, ENT_QUOTES, 'UTF-8') ?>"
+                                                target="_blank"
+                                                rel="noopener"
+                                                class="btn btn-sm btn-outline-primary"
+                                            >
+                                                <i class="fas fa-eye"></i>
+                                                View
+                                            </a>
+                                        <?php else: ?>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" disabled>
+                                                <i class="fas fa-eye"></i>
+                                                No Document
+                                            </button>
+                                        <?php endif; ?>
+                                    </td>
+
                                 </tr>
                             <?php endforeach; ?>
 

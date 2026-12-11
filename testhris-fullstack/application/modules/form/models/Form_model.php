@@ -6112,6 +6112,7 @@ class Form_model extends CI_Model {
 			throw new Exception('Gagal mengupdate status approval');
 		}
 		$this->db->where('id_approval_req', $data->id);
+		$this->db->where('status', 2);
 		$this->db->update('exit_clearance_approval_steps', ['status' => 0]);
 		if($this->db->trans_status() === FALSE) {
 			$this->db->trans_rollback();
@@ -6359,6 +6360,7 @@ class Form_model extends CI_Model {
 			->where('fe.id_exit_clearance', $id_ec)
 			->get()
 			->result_array();
+		$exit_clearance = $this->db->get_where('exit_clearance', ['id' => $id_ec])->row_array();
 		$existing_form_type = array_column($forms, 'id_form_type');
 		$form_not_saved = array_filter($forms, function($item){
 			return (int)$item['status'] === 0 || (int)$item['status'] === 2;
@@ -6367,7 +6369,7 @@ class Form_model extends CI_Model {
 			array_column($form_type, 'id'),
 			$existing_form_type
 		);
-		if(empty($missing_form_type) && empty($form_not_saved)){
+		if(empty($missing_form_type) && empty($form_not_saved) && (int)$exit_clearance['status'] !== 0){
 			$this->db->update('exit_clearance', ['status' => 1, 'updated_at' => date('Y-m-d H:i:s')], ['id' => $id_ec]);
 			$app_req = $this->db->select('id')->from('exit_clearance_approval_request')->where('id_form_request', $forms[0]['id_form_request'])->where('approval_type', 'EXIT_CLEARANCE')->get()->row_array();
 			$this->db->where('id_approval_req', $app_req['id']);
@@ -6526,6 +6528,7 @@ class Form_model extends CI_Model {
 	{
 		$this->db->trans_begin();
 		if($type === 'employee'){
+			$id_pic = $data['id'];
 			$this->db->where('id', $data['id']);
 			$this->db->update('exit_clearance_pic_handovers', [
 				'notes' => $data['description'],
@@ -6544,9 +6547,15 @@ class Form_model extends CI_Model {
 				$this->db->trans_rollback();
 				return false;
 			}
+			$id_pic = $this->db->insert_id();
 		}
 		$this->db->trans_commit();
-		return true;
+		return $id_pic;
+	}
+	public function updatePicHandoverFile($id_pic, $file_path)
+	{
+		$this->db->where('id', $id_pic);
+		return $this->db->update('exit_clearance_pic_handovers', ['file_path' => $file_path]);
 	}
 	public function deletePicHandover($id)
 	{
@@ -6885,7 +6894,7 @@ class Form_model extends CI_Model {
 		return $this->db->get()->result_array();
 	}
 	public function getECInfo($id_exit_clearance){
-		$this->db->select('e.complete_name as nama, fr.employee_id as nik, fr.request_number as request_id, ec.submitted_at as tanggal_submit')
+		$this->db->select('e.complete_name as nama, e.position, fr.employee_id as nik, fr.request_number as request_id, ec.submitted_at as tanggal_submit')
 		->from('exit_clearance ec')
 		->join('form_request fr', 'fr.id = ec.id_form_request', 'left')
 		->join('v_hris_employee_updated e', 'e.nik = fr.employee_id', 'left')
@@ -6893,7 +6902,7 @@ class Form_model extends CI_Model {
 		return $this->db->get()->row_array();
 	}
 	public function getAppoverInfo($nikApprover, $id_exit_clearance){
-		$this->db->select('e.complete_name as nama, e.nik, fr.request_number as request_id, ec.submitted_at as tanggal_submit')
+		$this->db->select('e.complete_name as nama, e.position, e.nik, fr.request_number as request_id, s.acted_at as tanggal_submit')
 		->from('v_hris_employee_updated e')
 		->join('exit_clearance_approval_steps s', 's.id_approver = e.nik', 'left')
 		->join('exit_clearance_approval_request r', 's.id_approval_req = r.id', 'left')
@@ -7018,13 +7027,14 @@ class Form_model extends CI_Model {
 		// dumper($id_app_req);
 
 		$current_step = $this->checkAppStep($id_app_req);
+		
 		if(!empty($current_step) && empty($current_step['unit_code']) && $current_step['unit_code'] === null){
 			$isApprover = true;
 		}
 		$this->db->trans_begin();
 
 		$this->db->where('id_approval_req', $id_app_req);
-		if($isApprover === true){
+		if($isApprover === true && $id_form_type !== 2 && $id_form_type !== 1){
 			$this->db->where('unit_code', null);
 		}else{
 			if ((int)$section === 2) {
@@ -7125,14 +7135,13 @@ class Form_model extends CI_Model {
 		return true;
 	}
 
-	private function checkAppStep($id_app_req){
-		$current_step = $this->db
-		->where('id_approval_req', $id_app_req)
-		->where_in('status', [0,2])
-		->order_by('sequence', 'ASC')
-		->get('exit_clearance_approval_steps')
-		->row_array();
-		return $current_step;
+	public function checkAppStep($id_app_req){
+		$this->db->where('id_approval_req', $id_app_req);
+		$this->db->where_in('status', [0,2]);
+		return $this->db
+        ->order_by('sequence', 'ASC')
+        ->get('exit_clearance_approval_steps')
+        ->row_array();
 	}
 
 	public function checkCanEdit($id_form_request){
@@ -7150,21 +7159,24 @@ class Form_model extends CI_Model {
 		return false;
 	}
 
-	public function getDataRLEmail($id_rl)
+	public function getDataRLEmail($id_rl, $is_first = false)
 	{
-		$this->db->select('fr.request_number, e.complete_name, e.nik, e.position, rl.last_date, rl.notes, rl.status, s.id_approver, fr.created_by')
+		$this->db->select('fr.request_number, e.complete_name, e.nik, e.position, rl.last_date, rl.notes, rl.status, s.id_approver, fr.created_by, fr.employee_id')
 		->from('exit_clearance_resignation_letters rl')
-		->join('form_request fr', 'fr.id = rl.id_form_request', 'left')
-		->join('v_hris_employee_updated e', 'e.nik = fr.employee_id', 'left')
-		->join('exit_clearance_approval_request r', 'fr.id = rl.id_form_request', 'left')
-		->join('exit_clearance_approval_steps s', 's.id_approval_req = r.id', 'left')
+		->join('form_request fr', 'fr.id = rl.id_form_request', 'inner')
+		->join('v_hris_employee_updated e', 'e.nik = fr.employee_id', 'inner')
+		->join('exit_clearance_approval_request r', 'fr.id = r.id_form_request', 'inner')
+		->join('exit_clearance_approval_steps s', 's.id_approval_req = r.id', 'inner')
 		->where('rl.id', $id_rl)
 		->where('r.approval_type', 'RESIGNATION_LETTER');
+		if($is_first === true){
+			$this->db->where('s.sequence', 1);
+		}
 		return $this->db->get()->row_array();
 	}
 	public function getEmailEC($id_form_request, $is_first = false)
 	{
-		$this->db->select('e.complete_name, e.email')
+		$this->db->select('e.complete_name, e.email, e.nik')
 		->from('v_hris_employee_updated e')
 		->join('exit_clearance_approval_steps s', 'e.nik = s.id_approver', 'left')
 		->join('exit_clearance_approval_request r', 's.id_approval_req = r.id', 'left')
@@ -7182,7 +7194,26 @@ class Form_model extends CI_Model {
 		->join('exit_clearance_approval_request r', 's.id_approval_req = r.id', 'left')
 		->where('r.approval_type', 'EXIT_CLEARANCE')
 		->where('r.id_form_request', $id_form_request)
-		->where('s.status', 2)
+		->where("
+            (
+                s.status = 2
+                OR (
+                    s.status = 0
+                    AND s.sequence = (
+                        SELECT MIN(s2.sequence)
+                        FROM exit_clearance_approval_steps s2
+                        WHERE s2.id_approval_req = s.id_approval_req
+                        AND s2.status = 0
+                    )
+                    AND NOT EXISTS (
+                        SELECT 1
+                        FROM exit_clearance_approval_steps s3
+                        WHERE s3.id_approval_req = s.id_approval_req
+                        AND s3.status = 2
+                    )
+                )
+            )
+        ", null, false)
 		->order_by('s.sequence', 'ASC');
 		return $this->db->get()->result_array();
 	}
@@ -7211,6 +7242,41 @@ class Form_model extends CI_Model {
 		->from('v_hris_employee_updated')
 		->where_in('nik', $dh);
 		return $this->db->get()->result_array();
+	}
+
+	public function getStatusApproveByUserId($id_form_request){
+		$this->db->select('s.status')
+		->from('exit_clearance_approval_steps s')
+		->join('exit_clearance_approval_request r', 's.id_approval_req = r.id', 'left')
+		->where('r.approval_type', 'EXIT_CLEARANCE')
+		->where('r.id_form_request', $id_form_request)
+		->where('s.id_approver', $this->emp_nik);
+		return $this->db->get()->row_array();
+	}
+	public function getLastNoteSection($id_form, $id_Section, $id_employee){
+		$this->db->select('id,note')
+		->from('exit_clearance_note_sections')
+		->where('id_form', $id_form)
+		->where('id_section', $id_Section)
+		->where('id_employee', $id_employee)
+		->order_by('id', 'DESC')
+		->limit(1);
+		return $this->db->get()->row_array();
+	}
+	public function checkRequestExist(){
+		$this->db->select('id')
+		->from('form_request')
+		->where('employee_id', $this->emp_nik)
+		->where('form_type', 'EC');
+		return $this->db->get()->row_array();
+	}
+	public function addRoleEC($data = [])
+	{
+		$this->db->insert('exit_clearance_user_roles', $data);
+		if($this->db->trans_status() === FALSE) {
+			return false;
+		}
+		return true;
 	}
 
 }

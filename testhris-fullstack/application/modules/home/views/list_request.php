@@ -126,7 +126,11 @@
                                             $url1 = base_url('form/detail/'.$value["form_type"].'/'.encode_url($value["id"]));
                                             break;
                                         case 2:
-                                            $url1 = base_url('inbox/detail_req_resignation_letter/'.encode_url($value["id"]));
+                                            if($is_last_approver){
+                                                $url1 = base_url('form/detail/'.$value["form_type"].'/'.encode_url($value["id"]));
+                                            }else{
+                                                $url1 = base_url('inbox/detail_req_resignation_letter/'.encode_url($value["id"]));
+                                            }
                                             break;
                                         case 3:
                                             $url1 = base_url('inbox/detail_req_resignation_letter/'.encode_url($value["id"]));

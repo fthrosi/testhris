@@ -2,7 +2,7 @@
     $resignation_letter = isset($resignation_letter) ? $resignation_letter : array();
     $is_submitted = isset($resignation_letter['status']) && (int) $resignation_letter['status'] === 1;
     $can_edit = isset($resignation_letter['status']) && (int) $resignation_letter['status'] === 1;
-    $just_view = isset($resignation_letter['status']) && ((int) $resignation_letter['status'] === 2 || (int) $resignation_letter['status'] === 4 || (int) $resignation_letter['status'] === 3);
+    $just_view = isset($status_appr['status']) && ((int) $status_appr['status'] !== 0);
     $resignation_date = !empty($resignation_letter['resignation_date']) ? date('d F Y', strtotime($resignation_letter['resignation_date'])) : '';
     $last_working_date = !empty($resignation_letter['last_date']) ? date('d F Y', strtotime($resignation_letter['last_date'])) : '';
     $notes = isset($resignation_letter['notes']) ? $resignation_letter['notes'] : '';
@@ -77,7 +77,9 @@
         <input type="hidden" id="can_approve" value="<?= $can_approve ?>">
         <button id="approve_back" type="reset" class="btn btn-warning">Back</button>
         <?php if ($can_approve && (int)$resignation_letter['status'] !== 0): ?>
-            <button id="revise_btn" type="button" class="btn btn-danger">Revise</button>
+            <?php if ((int)$header['status'] === 0): ?>
+                <button id="revise_btn" type="button" class="btn btn-danger">Revise</button>
+            <?php endif; ?>
             <?php if (!$just_view): ?>
                 <button id="approve_btn" type="button" class="btn btn-success">Approve</button> 
             <?php endif; ?>

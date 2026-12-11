@@ -27,7 +27,7 @@
                     <td><?=status_text($value['status']);?></td>
                     <td class="text-left">
                         <?php if((int)$value['status'] !== 1): ?>
-                            <?= str_replace('.000','', $value['acted_at']);?>
+                            <?= $value['acted_at'] ? full_indo_date(str_replace('.000','', $value['acted_at'])) : '' ?>
                         <?php endif; ?>
                     </td>
                     

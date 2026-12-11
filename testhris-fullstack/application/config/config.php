@@ -8,6 +8,9 @@ $config['db2'] = "MasterDB";
 $config['pdf_key'] = 'b53a60b8-7af2-4a9f-bf0c-c03fbde4911a'; // 'd4ca505b-0ca6-4f33-a075-afce3e313e82';
 $config['pdf_endpoint'] = 'https://selectpdf.com/api2/convert/';
 $config['max_size'] = '100000';
+$config['sso_token_url']    = 'http://nginx/api/sso/exchangeCode';
+$config['sso_userinfo_url'] = 'http://nginx/api/sso/me';
+$config['sso_url'] = 'http://nginx/api/sso/';
 
 /*
 |--------------------------------------------------------------------------

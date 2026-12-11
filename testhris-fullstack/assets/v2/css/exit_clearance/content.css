@@ -159,6 +159,9 @@
 .date-field {
     width: 18rem;
 }
+.date-field-hr{
+    width: 13rem;
+}
 .notes-field {
     width: 100%;
 }

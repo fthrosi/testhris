@@ -74,11 +74,14 @@ class Inbox extends Admin_Controller
 		}
 		$is_head = in_array('DVH', $role);
 		$check_step = $this->inbox_model->check_step_approval();
+		if(!$is_head && empty($check_step)){
+			$appr = $this->inbox_model->checkTypeApproval($nik);
+		}
 		$result = [];
 		$cek = [];
 		$revised = [];
 		$approved = [];
-		if($is_head && $check_step['unit_code'] === null){
+		if($is_head && $check_step['unit_code'] === null || $appr['approval_type'] === 'RESIGNATION_LETTER'){
 			$allData = $this->inbox_model->get_list_ec_approval();
 			foreach ($allData as $row) {
 				$key = $row['request_number'];
@@ -131,6 +134,8 @@ class Inbox extends Admin_Controller
 					}
 				}
 			}
+			$data['is_last_approver'] = $this->inbox_model->isLastApprover($appr['id'], $this->nik);
+
 			$data['content'] = 'inbox/list_approval_resignation_letter';
 			
 		}else{
@@ -146,22 +151,25 @@ class Inbox extends Admin_Controller
 						'complete_name'        => decrypt($row['complete_name']),
 						'employee_id' 			=> $row['employee_id'],
 						'status'    		=> $status,
+						'status_ec'    		=> $row['status_ec'],
 					];
 				}
-				foreach($result as $key) {
-					switch ((int)$key['status']){
-						case 1:
+			}
+			foreach($result as $key) {
+				switch ((int)$key['status']){
+					case 1:
+						if((int)$key['status_ec'] === 1){
 							$cek[] = $key;
-							break;
-						case 2:
-							$revised[] = $key;
-							break;
-						case 3:
-							$approved[] = $key;
-							break;
-					}
-					
+						}
+						break;
+					case 2:
+						$revised[] = $key;
+						break;
+					case 3:
+						$approved[] = $key;
+						break;
 				}
+				
 			}
 			$data['content'] = 'inbox/list_approval_verificator';
 		}
@@ -183,6 +191,7 @@ class Inbox extends Admin_Controller
 	}
 	public function do_approval_resignation_letter()
 	{
+		
 		$id = $this->input->post('id');
 		$notes = $this->input->post('notes');
 		$status = $this->input->post('status');
@@ -208,7 +217,9 @@ class Inbox extends Admin_Controller
 				->set_status_header(400)
 				->set_output(json_encode($response));
 		}
-		$approval = $this->inbox_model->approved($form['id'],'RESIGNATION_LETTER', $status, $notes);
+		$appr = $this->m_global->getRow('*', 'exit_clearance_approval_request', ['id_form_request' => $form['id'], 'approval_type' => 'RESIGNATION_LETTER']);
+		$is_last_approver = $this->inbox_model->isLastApprover($appr['id'], $this->nik);
+		$approval = $this->inbox_model->approved($form['id'],'RESIGNATION_LETTER', $status, $notes, $is_last_approver);
 		if($approval === false){
 			$response = [
 				'status' => false,
@@ -224,12 +235,13 @@ class Inbox extends Admin_Controller
 		$approver_email = $this->m_global->find('v_hris_employee_updated', 'nik', $email_data['id_approver'])->row_array();
 		$notes_history = $this->inbox_model->getNotesRL($resignation_letters['id']);
 		$user_email = $this->m_global->find('v_hris_employee_updated', 'nik', $email_data['nik'])->row_array();
+		$div_head = $dept_head = $this->m_global->find('v_hris_employee_updated', 'nik', decrypt($user_email['division_head']))->row_array();
 		if(!empty($user_email['department_head']) && decrypt($user_email['department_head']) != '00000000'){
 			$dept_head = $this->m_global->find('v_hris_employee_updated', 'nik', decrypt($user_email['department_head']))->row_array();
 		}
 		$dataEmail =[
 			'depth_head_name' => decrypt($dept_head['complete_name']) ?? '',
-			'div_head_name' => decrypt($approver_email['complete_name']),
+			'div_head_name' => decrypt($div_head['complete_name']),
 			'req_number' => $email_data['request_number'],
 			'req_name' => decrypt($email_data['complete_name']),
 			'req_nik' => $email_data['nik'],
@@ -246,120 +258,12 @@ class Inbox extends Admin_Controller
 		if($status !== 'Revised'){
 			$data_email = [
 			'app_name'          => 'HRIS',
-			'email_to'          => $email_data['created_by'],
+			'email_to'          => 'ditha.damayanti@ibsmulti.com',//$email_data['created_by'],
 			'created_by'        => $data['header']->email ?: ($this->email ?: ""),
 			'email_subject'     => "[HRIS-EC] Resignation Letter Request Approved",
 			'email_body'        => $html,
 			];
 			$res = $this->apiemail_service->posting_email($data_email);
-			if(!empty($dept_head['email'])){
-				$list_email[] = [
-					'division' => 'Department Head',
-					'email' => 'fathur.rosi@ibsmulti.com'//decrypt($dept_head['email']) ?? ''
-				];
-				foreach($list_email as $email){
-					switch($email['division']){
-						case 'Department Head':
-							$htmlinfo = $this->load->view('services/email/rl_InformationApprovedtoDepthead', $dataEmail, TRUE);
-							$email_to = $email['email'];
-						break;
-						case 'AP':
-							$htmlinfo = $this->load->view('services/email/RL_InformationApprovedtoAP', $dataEmail, TRUE);
-							$email_to = $email['email'];
-						break;
-						case 'GA':
-							$htmlinfo = $this->load->view('services/email/RL_InformationApprovedtoGA', $dataEmail, TRUE);
-							$email_to = $email['email'];
-						break;
-						case 'HR':
-							$htmlinfo = $this->load->view('services/email/RL_InformationApprovedtoHR', $dataEmail, TRUE);
-							$email_to = $email['email'];
-						break;
-						case 'IT':
-							$htmlinfo = $this->load->view('services/email/RL_InformationApprovedtoIT', $dataEmail, TRUE);
-							$email_to = $email['email'];
-						break;
-						case 'SAP':
-							$htmlinfo = $this->load->view('services/email/RL_InformationApprovedtoSAP', $dataEmail, TRUE);
-							$email_to = $email['email'];
-						break;
-						case 'Treasury':
-							$htmlinfo = $this->load->view('services/email/RL_InformationApprovedtoTreasury', $dataEmail, TRUE);
-							$email_to = $email['email'];
-						break;
-					}
-					$data_email_info = [
-						'app_name'          => 'HRIS',
-						'email_to'          => $email_to,
-						'created_by'        => $data['header']->email ?: ($this->email ?: ""),
-						'email_subject'     => "[HRIS-EC] Resignation Letter Information Approved",
-						'email_body'        => $htmlinfo,
-					];
-					$res_info = $this->apiemail_service->posting_email($data_email_info);
-					$dataResInfo = json_decode($res_info, true);
-					// Validasi apakah format respons valid dan memiliki key 'status'
-					if (is_array($dataResInfo) && isset($dataResInfo['status'])) {
-						
-						// Kondisi 1: Pengiriman Berhasil (status === true)
-						if ($dataResInfo['status'] === true) {
-						} 
-						// Kondisi 2: Pengiriman Gagal / Unauthorized / Error 401 (status === false)
-						else {
-							$this->logs('Request Approval RL', $resignation_letters['id'], 'Failed to send Email to Department Head');
-						}
-					}
-				}
-				
-			}else{
-				foreach($list_email as $email){
-					switch($email['division']){
-						case 'AP':
-							$htmlinfo = $this->load->view('services/email/RL_InformationApprovedtoAP', $dataEmail, TRUE);
-							$email_to = $email['email'];
-						break;
-						case 'GA':
-							$htmlinfo = $this->load->view('services/email/RL_InformationApprovedtoGA', $dataEmail, TRUE);
-							$email_to = $email['email'];
-						break;
-						case 'HR':
-							$htmlinfo = $this->load->view('services/email/RL_InformationApprovedtoHR', $dataEmail, TRUE);
-							$email_to = $email['email'];
-						break;
-						case 'IT':
-							$htmlinfo = $this->load->view('services/email/RL_InformationApprovedtoIT', $dataEmail, TRUE);
-							$email_to = $email['email'];
-						break;
-						case 'SAP':
-							$htmlinfo = $this->load->view('services/email/RL_InformationApprovedtoSAP', $dataEmail, TRUE);
-							$email_to = $email['email'];
-						break;
-						case 'TREASURY':
-							$htmlinfo = $this->load->view('services/email/RL_InformationApprovedtoTreasury', $dataEmail, TRUE);
-							$email_to = $email['email'];
-						break;
-					}
-					$data_email_info = [
-						'app_name'          => 'HRIS',
-						'email_to'          => $email_to,
-						'created_by'        => $data['header']->email ?: ($this->email ?: ""),
-						'email_subject'     => "[HRIS-EC] Resignation Letter Information Approved",
-						'email_body'        => $htmlinfo,
-					];
-					$res_info = $this->apiemail_service->posting_email($data_email_info);
-					$dataResInfo = json_decode($res_info, true);
-					// Validasi apakah format respons valid dan memiliki key 'status'
-					if (is_array($dataResInfo) && isset($dataResInfo['status'])) {
-						
-						// Kondisi 1: Pengiriman Berhasil (status === true)
-						if ($dataResInfo['status'] === true) {
-						} 
-						// Kondisi 2: Pengiriman Gagal / Unauthorized / Error 401 (status === false)
-						else {
-							$this->logs('Request Approval RL', $resignation_letters['id'], 'Failed to send Email to Department Head');
-						}
-					}
-				}
-			}
 			$dataRes = json_decode($res, true);
 			// Validasi apakah format respons valid dan memiliki key 'status'
 			if (is_array($dataRes) && isset($dataRes['status'])) {
@@ -372,10 +276,121 @@ class Inbox extends Admin_Controller
 					$this->logs('Request Approval RL', $resignation_letters['id'], 'Failed to send Email to Division Head');
 				}
 			}
+			if($is_last_approver){
+				if(!empty($dept_head['email'])){
+					$list_email[] = [
+						'division' => 'Department Head',
+						'email' => 'ditha.damayanti@ibsmulti.com'//decrypt($dept_head['email']) ?? ''
+					];
+					foreach($list_email as $email){
+						switch($email['division']){
+							case 'Department Head':
+								$htmlinfo = $this->load->view('services/email/rl_InformationApprovedtoDepthead', $dataEmail, TRUE);
+								$email_to = $email['email'];
+							break;
+							case 'AP':
+								$htmlinfo = $this->load->view('services/email/RL_InformationApprovedtoAP', $dataEmail, TRUE);
+								$email_to = $email['email'];
+							break;
+							case 'GA':
+								$htmlinfo = $this->load->view('services/email/RL_InformationApprovedtoGA', $dataEmail, TRUE);
+								$email_to = $email['email'];
+							break;
+							case 'HR':
+								$htmlinfo = $this->load->view('services/email/RL_InformationApprovedtoHR', $dataEmail, TRUE);
+								$email_to = $email['email'];
+							break;
+							case 'IT':
+								$htmlinfo = $this->load->view('services/email/RL_InformationApprovedtoIT', $dataEmail, TRUE);
+								$email_to = $email['email'];
+							break;
+							case 'SAP':
+								$htmlinfo = $this->load->view('services/email/RL_InformationApprovedtoSAP', $dataEmail, TRUE);
+								$email_to = $email['email'];
+							break;
+							case 'TREASURY':
+								$htmlinfo = $this->load->view('services/email/RL_InformationApprovedtoTreasury', $dataEmail, TRUE);
+								$email_to = $email['email'];
+							break;
+						}
+						$data_email_info = [
+							'app_name'          => 'HRIS',
+							'email_to'          => $email_to,
+							'created_by'        => $data['header']->email ?: ($this->email ?: ""),
+							'email_subject'     => "[HRIS-EC] Resignation Letter Information Approved",
+							'email_body'        => $htmlinfo,
+						];
+						$res_info = $this->apiemail_service->posting_email($data_email_info);
+						$dataResInfo = json_decode($res_info, true);
+						// Validasi apakah format respons valid dan memiliki key 'status'
+						if (is_array($dataResInfo) && isset($dataResInfo['status'])) {
+							
+							// Kondisi 1: Pengiriman Berhasil (status === true)
+							if ($dataResInfo['status'] === true) {
+							} 
+							// Kondisi 2: Pengiriman Gagal / Unauthorized / Error 401 (status === false)
+							else {
+								$this->logs('Request Approval RL', $resignation_letters['id'], 'Failed to send Email to Department Head');
+							}
+						}
+					}
+					
+				}else{
+					foreach($list_email as $email){
+						switch($email['division']){
+							case 'AP':
+								$htmlinfo = $this->load->view('services/email/RL_InformationApprovedtoAP', $dataEmail, TRUE);
+								$email_to = $email['email'];
+							break;
+							case 'GA':
+								$htmlinfo = $this->load->view('services/email/RL_InformationApprovedtoGA', $dataEmail, TRUE);
+								$email_to = $email['email'];
+							break;
+							case 'HR':
+								$htmlinfo = $this->load->view('services/email/RL_InformationApprovedtoHR', $dataEmail, TRUE);
+								$email_to = $email['email'];
+							break;
+							case 'IT':
+								$htmlinfo = $this->load->view('services/email/RL_InformationApprovedtoIT', $dataEmail, TRUE);
+								$email_to = $email['email'];
+							break;
+							case 'SAP':
+								$htmlinfo = $this->load->view('services/email/RL_InformationApprovedtoSAP', $dataEmail, TRUE);
+								$email_to = $email['email'];
+							break;
+							case 'TREASURY':
+								$htmlinfo = $this->load->view('services/email/RL_InformationApprovedtoTreasury', $dataEmail, TRUE);
+								$email_to = $email['email'];
+							break;
+						}
+						$data_email_info = [
+							'app_name'          => 'HRIS',
+							'email_to'          => $email_to,
+							'created_by'        => $data['header']->email ?: ($this->email ?: ""),
+							'email_subject'     => "[HRIS-EC] Resignation Letter Information Approved",
+							'email_body'        => $htmlinfo,
+						];
+						$res_info = $this->apiemail_service->posting_email($data_email_info);
+						$dataResInfo = json_decode($res_info, true);
+						// Validasi apakah format respons valid dan memiliki key 'status'
+						if (is_array($dataResInfo) && isset($dataResInfo['status'])) {
+							
+							// Kondisi 1: Pengiriman Berhasil (status === true)
+							if ($dataResInfo['status'] === true) {
+							} 
+							// Kondisi 2: Pengiriman Gagal / Unauthorized / Error 401 (status === false)
+							else {
+								$this->logs('Request Approval RL', $resignation_letters['id'], 'Failed to send Email to Department Head');
+							}
+						}
+					}
+				}
+			}
+			
 		}else{
 			$data_email = [
 				'app_name'          => 'HRIS',
-				'email_to'          => $email_data['created_by'],
+				'email_to'          => 'ditha.damayanti@ibsmulti.com',//$email_data['created_by'],
 				'created_by'        => $data['header']->email ?: ($this->email ?: ""),
 				'email_subject'     => "[HRIS-EC] Resignation Letter Request Revised",
 				'email_body'        => $htmlRevise,
@@ -434,7 +449,11 @@ class Inbox extends Admin_Controller
 		if(empty($data['form_request'])){
 			print_r('Request not found');die;
 		}
+		$appr = $this->m_global->getRow('*', 'exit_clearance_approval_request', ['id_form_request' => $data['form_request']['id'], 'approval_type' => 'RESIGNATION_LETTER']);
+		$data['status_appr'] = $this->m_global->getRow('*', 'exit_clearance_approval_steps', ['id_approval_req' => $appr['id'], 'id_approver' => $this->nik]);
+		
 		$data['header'] = $this->m_global->find('exit_clearance', 'id_form_request', $id)->row_array();
+		$is_last_approver = $this->inbox_model->isLastApprover($appr['id'], $this->nik);
 		if(empty($data['header'])){
 			print_r('Exit clearance not found');die;
 		}
@@ -447,25 +466,26 @@ class Inbox extends Admin_Controller
 			'email' => decrypt($employee[0]->email)
 		);
 		$resignation_letter = $this->m_global->find('exit_clearance_resignation_letters', 'id_form_request', $id)->row_array();
-		$status_approve = (int) $resignation_letter['status'] === 1 ? "In Progress" : ((int) $resignation_letter['status'] === 2 ? "Revised" : ((int) $resignation_letter['status'] === 3 ? "Approved" : "Cancelled by User"));
 		
-		$data['approval'] = [[
-			'layer' => $approver[0]['sequence'],
-			'complete_name' => decrypt($approver[0]['complete_name']),
-			'email' => decrypt($approver[0]['email']),
-			'status' => $status_approve,
-			'acted_at' => $approver[0]['acted_at'],
-		]];
+		foreach($approver as $app){
+			$status_approve = (int) $app['status'] === 0 ? "In Progress" : ((int) $app['status'] === 2 ? "Revised" : ((int) $app['status'] === 1 ? "Approved" : "Cancelled by User"));
+			$data['approval'][] =[
+				'layer' => $app['sequence'],
+				'complete_name' => decrypt($app['complete_name']),
+				'email' => decrypt($app['email']),
+				'status' => $status_approve,
+				'acted_at' => $app['acted_at'],
+			];
+		}
 		$data['roles'] = $this->roles;
-		// dumper($data['roles']);
 		$data['resignation_letter'] = $this->m_global->find('exit_clearance_resignation_letters', 'id_form_request', $id)->row_array();
-			$status_resign = $data['resignation_letter']['status'];
-			$status_exit = $data['header']['status'];
-			if($status_exit == 0){
-				$data['current_step'] = (int) $status_resign === 0 ? 1 : ((int) $status_resign === 1 ? 2 : ((int) $status_resign === 2 ? 1 : ((int)$status_resign === 3 ? 3 : 1)));
-			}else{
-				$data['current_step'] = (int) $status_exit === 1 ? 4 : ((int) $status_exit === 2 ? 5 : 3);
-			}
+		$status_resign = $data['resignation_letter']['status'];
+		$status_exit = $data['header']['status'];
+		if($status_exit == 0){
+			$data['current_step'] = (int) $status_resign === 0 ? 1 : ((int) $status_resign === 1 ? 2 : ((int) $status_resign === 2 ? 1 : ((int)$status_resign === 3 ? 3 : 1)));
+		}else{
+			$data['current_step'] = (int) $status_exit === 1 ? 4 : ((int) $status_exit === 2 ? 5 : 3);
+		}
 		$data['reason'] = $this->form_model->getReason($data['resignation_letter']['id'], "Resignation Letter");
 		$data['count_mysubmission'] = count($this->home_model->getMySubmissionList());
 		$data['count_approval_ec'] = count($this->inbox_model->get_my_ec_approver());
@@ -476,8 +496,78 @@ class Inbox extends Admin_Controller
 		$data['count_mdcr_after_grouping_need_approved'] = count($this->inbox_model->getReqMDCRAfterGroupingNeedApproved());
 		$data['count_review'] = count($this->inbox_model->getReviewList());
 		$data['count_pa_mgmt'] = count($this->inbox_model->getPAList());
+		$data['last_approver'] = $is_last_approver;
 		$data['content'] = 'form/exit_clearance/layout_ec';
 		$data['main'] = 'inbox/detail_approval_resignation_letter';
+		$this->templates->show('index', 'templates/eapp/eapp_main', $data);
+
+	}
+	public function detail_req_resignation_letter_hr($id)
+	{
+		$id = decode_url($id);
+		$data['form_request'] = $this->m_global->find('form_request', 'id', $id)->row_array();
+		if(empty($data['form_request'])){
+			print_r('Request not found');die;
+		}
+		$appr = $this->m_global->getRow('*', 'exit_clearance_approval_request', ['id_form_request' => $data['form_request']['id'], 'approval_type' => 'RESIGNATION_LETTER']);
+		$data['header'] = $this->m_global->find('exit_clearance', 'id_form_request', $id)->row_array();
+		$is_last_approver = $this->inbox_model->isLastApprover($appr['id'], $this->nik);
+		if(empty($data['header'])){
+			print_r('Exit clearance not found');die;
+		}
+		$employee = $this->form_model->get_data_employee($data['form_request']['employee_id']);
+		$approver = $this->inbox_model->getApproverResignation($id);
+		$data['employee'] = array(
+			'complete_name' => decrypt($employee[0]->complete_name),
+			'position' => decrypt($employee[0]->position),
+			'nik' => $employee[0]->nik,
+			'email' => decrypt($employee[0]->email)
+		);
+		$resignation_letter = $this->m_global->find('exit_clearance_resignation_letters', 'id_form_request', $id)->row_array();
+		
+		foreach($approver as $app){
+			$last = $this->inbox_model->isLastApprover($appr['id'], $app['id_approver']);
+			$status_approve = (int) $app['status'] === 0 ? "In Progress" : ((int) $app['status'] === 2 ? "Revised" : ((int) $app['status'] === 1 ? "Approved" : "Cancelled by User"));
+			$data['approval'][] =[
+				'layer' => $app['sequence'],
+				'complete_name' => decrypt($app['complete_name']),
+				'email' => decrypt($app['email']),
+				'status' => $status_approve,
+				'acted_at' => $app['acted_at'],
+				'last_app' => $last
+			];
+		}
+		$data['roles'] = $this->roles;
+		$data['resignation_letter'] = $this->m_global->find('exit_clearance_resignation_letters', 'id_form_request', $id)->row_array();
+		$status_resign = $data['resignation_letter']['status'];
+		$status_exit = $data['header']['status'];
+		if($status_exit == 0){
+			$data['current_step'] = (int) $status_resign === 0 ? 1 : ((int) $status_resign === 1 ? 2 : ((int) $status_resign === 2 ? 1 : ((int)$status_resign === 3 ? 3 : 1)));
+		}else{
+			$data['current_step'] = (int) $status_exit === 1 ? 4 : ((int) $status_exit === 2 ? 5 : 3);
+		}
+		$data['reason'] = $this->form_model->getReason($data['resignation_letter']['id'], "Resignation Letter");
+		$data['count_mysubmission'] = count($this->home_model->getMySubmissionList());
+		$data['count_approval_ec'] = count($this->inbox_model->get_my_ec_approver());
+		$data['count_approval'] = count($this->inbox_model->getApprovalList());
+		$data['count_need_tm_cek'] = count($this->inbox_model->getApprovalListTMCek_ztm());
+		$data['count_need_mdcr_cek'] = count($this->inbox_model->getApprovalListMDCRCek());
+		$data['count_need_mdcr_after_cek'] = count($this->inbox_model->getApprovalListMDCRAfterCek());
+		$data['count_mdcr_after_grouping_need_approved'] = count($this->inbox_model->getReqMDCRAfterGroupingNeedApproved());
+		$data['count_review'] = count($this->inbox_model->getReviewList());
+		$data['count_pa_mgmt'] = count($this->inbox_model->getPAList());
+		$data['last_approver'] = $is_last_approver;
+		$data['content'] = 'form/exit_clearance/layout_ec';
+		$email = $this->m_global->find('exit_clearance_notes', 'id_resignation_letter', $data['resignation_letter']['id'])->result_array();
+		foreach($email as $e){
+			$em = strtolower($e['created_by']);
+			if($em == strtolower($this->email)){
+				$data['have_note'] = true;
+			}
+		}
+		$step = $this->m_global->getRow('*','exit_clearance_approval_steps', ['id_approval_req' => $appr['id'], 'id_approver' => $this->nik]);
+		$data['is_before_action'] = (int)$step['status'] === 0 ? true : false;
+		$data['main'] = 'form/exit_clearance/approval_hr';
 		$this->templates->show('index', 'templates/eapp/eapp_main', $data);
 
 	}
@@ -6376,7 +6466,10 @@ class Inbox extends Admin_Controller
 					->set_output(json_encode($response));
 			}
 		}
-		$exit_clearance = $this->m_global->find('exit_clearance', 'id_form_request', $id_request)->row_array();
+		
+			$exit_clearance = $this->m_global->find('exit_clearance', 'id_form_request', $id_request)->row_array();
+			$type_ec = $this->m_global->find('exit_clearance_form_types', 'code', 'EC')->row_array();
+			$form_ec = $this->m_global->getRow('*','form_exit_clearance', ['id_form_type' => $type_ec['id'], 'id_exit_clearance' => $exit_clearance['id']]);
 			$rl = $this->m_global->find('exit_clearance_resignation_letters', 'id_form_request', $exit_clearance['id_form_request'])->row_array();
 			$email_data = $this->form_model->getDataRLEmail($rl['id']);
 			$notes_history = $this->inbox_model->getNotesRL($exit_clearance['id'], 'id_exit_clearance');
@@ -6389,10 +6482,12 @@ class Inbox extends Admin_Controller
 				'position_name' => decrypt($email_data['position']),
 				'module' => 'Exit Clearance',
 				'resign_date' => indo_date($email_data['last_date']),
-				'notes' => $email_data['notes'],
+				'notes' => '-',
 				'status' => $status === 'revised' ? 'Revised' : 'Verified',
 				'notes_history' => $notes_history
 			];
+			$note = $this->form_model->getLastNoteSection($form_ec['id'], $id_section, $this->nik);
+			$dataEmail['notes'] = $note['note'] ?? '-';
 			if($status === 'revised'){
 				$htmlinfo = $this->load->view('services/email/ECRevised', $dataEmail, TRUE);
 				$subject = "[HRIS-EC] Exit Clearance Request Revised";
@@ -6441,7 +6536,7 @@ class Inbox extends Admin_Controller
 							'position_name' => decrypt($email_data['position']),
 							'module' => 'Exit Clearance',
 							'resign_date' => indo_date($email_data['last_date']),
-							'notes' => $email_data['notes'],
+							'notes' => '-',
 							'status' => 'Waiting for Approval',
 							'notes_history' => $notes_history
 						];
@@ -6451,10 +6546,12 @@ class Inbox extends Admin_Controller
 						}else{
 							$htmlinfoNext = $this->load->view('services/email/ECSAPVerificationRequest', $dataEmailNext, TRUE);
 							$subjectNext = "[HRIS-EC] Exit Clearance Verification Request";
+							$note_next = $this->form_model->getLastNoteSection($form_ec['id'], $unit_code, $email_data['employee_id']);
+							$dataEmailNext['notes_history'] = $note_next['note'] ?? '-';
 						}
 						$data_email_info_next = [
 							'app_name'          => 'HRIS',
-							'email_to'          => 'fathur.rosi@ibsmulti.com',//decrypt($appr['email']),
+							'email_to'          => 'ditha.damayanti@ibsmulti.com',//decrypt($appr['email']),
 							'created_by'        => $data['header']->email ?: ($this->email ?: ""),
 							'email_subject'     => $subjectNext,
 							'email_body'        => $htmlinfoNext,
@@ -6478,7 +6575,7 @@ class Inbox extends Admin_Controller
 			}
 			$data_email_info = [
 				'app_name'          => 'HRIS',
-				'email_to'          => $email_data['created_by'],
+				'email_to'          => 'ditha.damayanti@ibsmulti.com',//$email_data['created_by'],
 				'created_by'        => $data['header']->email ?: ($this->email ?: ""),
 				'email_subject'     => $subject,
 				'email_body'        => $htmlinfo,

@@ -167,5 +167,59 @@ class Login_model extends CI_Model
 		
 		return $query;
   }
+  function getUserCallback($email) {
+		$email 		= encrypt($email);
+		$year 		= $this->year-1;
+		
+		$sql = "SELECT *, a.id_employee,
+				case 
+					when c.department != '' and c.evaluation_year = '$year' then c.department
+				else
+					a.department
+				end as department, 
+				case 
+					when c.division != '' and c.evaluation_year = '$year' then c.division
+				else
+					a.division
+				end as division,
+				case 
+					when c.usrid_long2 != '' and c.evaluation_year = '$year' then c.usrid_long2
+				else
+					a.usrid_long2
+				end as usrid_long2,
+				case 
+					when c.usrid_long3 != '' and c.evaluation_year = '$year' then c.usrid_long3
+				else
+					a.usrid_long3
+				end as usrid_long3,
+				case 
+					when c.usrid_long4 != '' and c.evaluation_year = '$year' then c.usrid_long4
+				else
+					a.usrid_long4
+				end as usrid_long4
+				FROM
+				v_hris_employee_updated a
+				LEFT JOIN users b ON a.nik = b.employee_id
+				LEFT JOIN employee_update_division_pa as c on a.id_employee = c.id_employee
+				-- JOIN exit_clearance_user_roles as s on a.nik = s.id_employee
+				-- JOIN exit_clearance_roles as r on s.id_role = r.id
+				WHERE lower(a.email) like '$email' and b.is_active <> 0
+				ORDER BY a.id_employee DESC";
+		$query = $this->db->query($sql);
+		$res = $query->result();
+
+		if($res){
+		$nik = $res[0]->nik;
+			$sql2 = "SELECT r.code as role_code, r.id
+					FROM exit_clearance_user_roles as s
+					JOIN exit_clearance_roles as r on s.id_role = r.id
+					WHERE s.id_employee = $nik
+					ORDER BY r.id ASC";
+			$query2 = $this->db->query($sql2);
+			$roleCode = array_column($query2->result_array(), 'role_code');
+			$res[0]->exit_clearance_roles = $roleCode;
+		}
+		return $res;
+	}
     
 }

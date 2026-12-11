@@ -23,7 +23,7 @@
     <link rel="stylesheet" href="<?= base_url(); ?>assets/v2/css/exit_clearance/content.css?ver=<?= $version ?? date('Y-m-d H:i:s'); ?>">
     <link rel="stylesheet" href="<?= base_url(); ?>assets/v2/css/exit_clearance/qrcode.css?ver=<?= $version ?? date('Y-m-d H:i:s'); ?>">
     <link rel="stylesheet" href="<?= base_url(); ?>assets/v2/css/exit_clearance/homeEC.css?ver=<?= $version ?? date('Y-m-d H:i:s'); ?>">
-
+    <!-- <link rel="stylesheet" href="<?= base_url(); ?>assets/css/exit_clearance/rhs.css?ver=<?= $version ?? date('Y-m-d H:i:s'); ?>"> -->
     <!-- Add the evo-calendar.css for styling -->
     <link rel="stylesheet" type="text/css" href="<?= base_url(); ?>assets/v2/css/evo-calendar.css"/>
     <link rel="stylesheet" type="text/css" href="<?= base_url(); ?>assets/v2/css/evo-calendar.royal-navy.css"/>
@@ -141,6 +141,7 @@
     <script src="<?= base_url(); ?>assets/v2/js/exit_clearance/exit_interview.js?ver=<?= $version;?>"></script>
     <script src="<?= base_url(); ?>assets/v2/js/exit_clearance/verificator.js?ver=<?= $version;?>"></script>
     <script src="<?= base_url(); ?>assets/v2/js/exit_clearance/dashboard.js?ver=<?= $version;?>"></script>
+    <script src="<?= base_url(); ?>assets/v2/js/exit_clearance/rl_hr_approver.js?ver=<?= $version;?>"></script>
     <!-- /////////////////////////////////////////END EXIT CLEARANCE 2026///////////////////////////////////////////// -->
     <link rel="stylesheet" href="<?= base_url(); ?>/assets/v2/css/editors/quill.css?ver=2.6.0">
 </body>

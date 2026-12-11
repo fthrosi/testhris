@@ -2,6 +2,7 @@
     rel="stylesheet"
     href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css"
 >
+<!-- <link rel="stylesheet" href="<?= base_url(); ?>assets/css/exit_clearance/rhs.css?ver=<?= $version ?? date('Y-m-d H:i:s'); ?>"> -->
 <div class="wrap-submit-rl">
         <input type="hidden" id="can_submit" value="<?= $can_submit ? '1' : '0' ?>">
         <div class="title-section-resign">
@@ -34,16 +35,18 @@
                         <?php
                                 $class_icon_pdf = $step['can_view'] ? 'show-file-ec' : 'cant-view-ec';
                         ?>
-                        <div class="wrap-icon-status">
-                                <em id="generated_ec_pdf" class="icon ni ni-file-pdf <?= $class_icon_pdf ?>" data-filename="<?= $step['filename'] ?>" data-id-employee="<?= $form_request['employee_id'] ?>" style="display: <?= $step['filename'] ? 'inline-block' : 'none' ?>; font-size: 2.5rem; color: #da1b1b;"></em>
-                                <div id="flag-<?= $step['id']; ?>" class=" <?= $saved ? 'saved' : 'unsaved'; ?>" style="<?= $status === 1 ? 'background-color: #1ac236;' : ($status === 2 ? 'background-color: #ffcc00;' : ''); ?>">
-                                        <?php if ($status === 1): ?>
-                                                <i class="fa-solid fa-check"></i>
-                                        <?php elseif ($status === 2): ?>
-                                                <i class="fa-solid fa-exclamation"></i>
-                                        <?php endif; ?>
+                        <?php if (!$can_approve || (int)$header['status'] === 1 || (int)$header['status'] === 3): ?>
+                                <div class="wrap-icon-status">
+                                        <em id="generated_ec_pdf" class="icon ni ni-file-pdf <?= $class_icon_pdf ?>" data-filename="<?= $step['filename'] ?>" data-id-employee="<?= $form_request['employee_id'] ?>" style="display: <?= $step['filename'] ? 'inline-block' : 'none' ?>; font-size: 2.5rem; color: #da1b1b;"></em>
+                                        <div id="flag-<?= $step['id']; ?>" class=" <?= $saved ? 'saved' : 'unsaved'; ?>" style="<?= $status === 1 ? 'background-color: #1ac236;' : ($status === 2 ? 'background-color: #ffcc00;' : ''); ?>">
+                                                <?php if ($status === 1): ?>
+                                                        <i class="fa-solid fa-check"></i>
+                                                <?php elseif ($status === 2): ?>
+                                                        <i class="fa-solid fa-exclamation"></i>
+                                                <?php endif; ?>
+                                        </div>
                                 </div>
-                        </div>
+                        <?php endif; ?>
                     </div>
                 <?php endforeach; ?>
                 
@@ -88,14 +91,17 @@
                         </div>
                 </div>
                 <div class="wrap-btn-submit">
-                        <?php if((int)$header['status'] === 0): ?>
-                                <button type="button" id="submit-all-ec" data-id="<?= $header['id'] ?>" class="btn btn-success">Submit</button>
+                        <?php if($is_user): ?>
+                                <?php if((int)$header['status'] === 0): ?>
+                                        <button type="button" id="submit-all-ec" data-id="<?= $header['id'] ?>" class="btn btn-success">Submit</button>
+                                <?php endif; ?>
+                                
+                                <?php if((int)$header['status'] === 1 && $can_edit_all_ec): ?>
+                                        <button type="button" id="edit-all-ec" data-id="<?= $header['id'] ?>" class="btn btn-primary">Edit</button>
+                                <?php endif; ?>
                         <?php endif; ?>
-                        <button type="button" id="<?= $can_approve ? 'approve_ec_back' : 'back_btn_user' ?>" class="btn btn-danger">Back</button> 
-                        <?php if((int)$header['status'] === 1 && $can_edit_all_ec): ?>
-                                <button type="button" id="edit-all-ec" data-id="<?= $header['id'] ?>" class="btn btn-primary">Edit</button>
-                        <?php endif; ?>
-                        <?php if($can_approve && (int)$header['status'] === 1): ?>
+                                <button type="button" id="<?= !$is_user ? 'approve_ec_back' : 'back_btn_user' ?>" class="btn btn-danger">Back</button> 
+                        <?php if($can_approve && (int)$header['status'] === 1 && !$is_approve && $is_my_step): ?>
                                 <button type="button" id="approval_ec_btn" data-status="Revised" data-id="<?= $header['id_form_request'] ?>" class="btn btn-warning approval_ec_btn">Revise</button>
                                 <button type="button" id="approval_ec_btn" data-status="Approved" data-id="<?= $header['id_form_request'] ?>" class="btn btn-success approval_ec_btn">Approve</button>
                         <?php endif; ?>

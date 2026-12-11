@@ -77,6 +77,11 @@
                         <?php $no = 1; ?>
 
                         <?php foreach ($pic as $row): ?>
+                            <?php
+                                $documentUrl = !empty($row['file_path'])
+                                    ? base_url('assets/documents/document_resignation/' . rawurlencode((string)($employee['nik'] ?? '')) . '/exit_clearance/exit_handover/' . rawurlencode(basename($row['file_path'])))
+                                    : '';
+                            ?>
                             <tr>
                                 <td class="text-center">
                                     <?= $no++ ?>
@@ -117,6 +122,8 @@
                                         data-status ="<?= $row['status'] ?>"
                                         data-name ="<?= htmlspecialchars($row['name']) ?>"
                                         data-email ="<?= htmlspecialchars($row['email']) ?>"
+                                        data-file-path="<?= htmlspecialchars($row['file_path'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                                        data-document-url="<?= htmlspecialchars($documentUrl, ENT_QUOTES, 'UTF-8') ?>"
                                         style="display:inline-flex; align-items:center; justify-content:center; gap:0.25rem;"
                                         <?= $canEdit ? '' : 'disabled' ?>
                                         >
@@ -187,6 +194,12 @@
             <div class="modal-body">
 
                 <form id="handover-form" class="form-handover">
+                    <input
+                        type="hidden"
+                        name="parent_handover_id"
+                        id="parent_handover_id"
+                        value="<?= htmlspecialchars((string)($handover['id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                    >
 
                     <!-- Tools -->
                     <div class="form-group">
@@ -456,6 +469,18 @@
                             style="width: 100%; font-size: 0.75rem; line-height: 1.5; padding: 0.375rem 0.75rem; border: 1px solid #ced4da; border-radius: 0.25rem;"
                         ></textarea>
 
+                    </div>
+                    <div class="input-group">
+                        <label for="document_handover">
+                            Document Handover (PDF)
+                        </label>
+                        <input
+                            id="document_handover"
+                            type="file"
+                            name="document_handover"
+                            accept=".pdf,application/pdf"
+                        >
+                        <a id="existing-handover-document" href="#" target="_blank" rel="noopener" style="display:none;"></a>
                     </div>
                 </form>
 

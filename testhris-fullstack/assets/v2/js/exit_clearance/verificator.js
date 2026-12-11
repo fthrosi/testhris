@@ -16,9 +16,8 @@ $(document).on('click', '#btn-verificator', function(e) {
         const note = newNote.length ? String(newNote.val() || '').trim() : oldNote;
         if(dataValue === 'revised' && !note) {
             Swal.fire({
-                icon: 'error',
-                title: 'Error',
-                text: 'Please provide a note before revising.',
+                icon: 'warning',
+                title: 'Please provide a note before revising.',
                 showConfirmButton: false,
                 timer: 2000
             });

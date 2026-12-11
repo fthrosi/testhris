@@ -40,23 +40,23 @@
         <td width="50%" align="right" vertical-align="top">
             <table border="0" cellpadding="2" cellspacing="0" style="width: 100%;" align="right">
                 <tr>
-                    <td width="49%"></td>
+                    <td width="40%"></td>
                     <td width="27%" align="left">Tgl. Bergabung</td>
                     <td width="3%" align="center">:</td>
-                    <td width="21%" align="left">
-                        <?= !empty($employee['join_date']) ? indo_date($employee['join_date']) : '' ?>
+                    <td width="30%" align="left">
+                        <?= !empty($employee['join_date']) ? full_indo_date($employee['join_date']) : '' ?>
                     </td>
                 </tr>
                 <tr>
-                    <td width="49%"></td>
+                    <td width="40%"></td>
                     <td align="left">Tgl. Akhir Kerja</td>
                     <td align="center">:</td>
                     <td align="left">
-                        <?= !empty($employee['last_date']) ? indo_date($employee['last_date']) : '' ?>
+                        <?= !empty($employee['last_date']) ? full_indo_date($employee['last_date']) : '' ?>
                     </td>
                 </tr>
                 <tr>
-                    <td width="49%"></td>
+                    <td width="40%"></td>
                     <td align="left">NIK</td>
                     <td align="center">:</td>
                     <td align="left">
@@ -178,7 +178,7 @@
             Nama: <br>
             <i>Name</i>
         </td>
-        <td colspan="3" style="line-height: 1.4;" align="center"><?= htmlspecialchars($approval['hr_head']['name'] ?? 'Gladys Christine') ?></td>
+        <td colspan="3" style="line-height: 1.4;" align="center"><?= htmlspecialchars($approval['hr_head']['name'] ?? '') ?></td>
     </tr>
     <tr>
         <td colspan="1" style="line-height: 1.4;">
@@ -195,24 +195,24 @@
             Posisi: <br>
             <i>Position</i>
         </td>
-        <td colspan="3" style="line-height: 1.4;" align="center"><?= htmlspecialchars($approval['hr_head']['position'] ?? 'HRGA Division Head') ?></td>
+        <td colspan="3" style="line-height: 1.4;" align="center"><?= htmlspecialchars($approval['hr_head']['position'] ?? '') ?></td>
     </tr>
     <tr>
         <td colspan="1" style="line-height: 1.4;">
             Tanggal: <br>
             <i>Date</i>
         </td>
-        <td colspan="3" style="line-height: 1.4;" align="center"><?= !empty($approval['pemohon']['tanggal_clearance']) ? indo_date($approval['pemohon']['tanggal_clearance']) : '' ?></td>
+        <td colspan="3" style="line-height: 1.4;" align="center"><?= !empty($approval['pemohon']['tanggal_clearance']) ? full_indo_date($approval['pemohon']['tanggal_clearance']) : '' ?></td>
         <td colspan="1" style="line-height: 1.4;">
             Tanggal: <br>
             <i>Date</i>
         </td>
-        <td colspan="3" style="line-height: 1.4;" align="center"><?= !empty($approval['kaldiv']['tanggal_clearance']) ? indo_date($approval['kaldiv']['tanggal_clearance']) : '' ?></td>
+        <td colspan="3" style="line-height: 1.4;" align="center"><?= !empty($approval['kaldiv']['tanggal_clearance']) ? full_indo_date($approval['kaldiv']['tanggal_clearance']) : '' ?></td>
         <td colspan="1" style="line-height: 1.4;">
             Tanggal: <br>
             <i>Date</i>
         </td>
-        <td colspan="3" style="line-height: 1.4;" align="center"><?= !empty($approval['hr_head']['tanggal_clearance']) ? indo_date($approval['hr_head']['tanggal_clearance']) : '' ?></td>
+        <td colspan="3" style="line-height: 1.4;" align="center"><?= !empty($approval['hr_head']['tanggal_clearance']) ? full_indo_date($approval['hr_head']['tanggal_clearance']) : '' ?></td>
     </tr>
 </table>
 

@@ -75,9 +75,9 @@ $query_builder = TRUE;
 
 $db['default'] = array(
 	'dsn' 	   => '',
-	'hostname' => 'localhost',
-	'username' => 'IBS_HRIS',
-	'password' => 'IBShris@2025',
+	'hostname' => 'mysql-testhris',
+	'username' => 'hris_user',
+	'password' => 'hris_pass123',
 	'database' => 'IBS_HRIS_DB',
 	'dbdriver' => 'mysqli',
 	'dbprefix' => '',

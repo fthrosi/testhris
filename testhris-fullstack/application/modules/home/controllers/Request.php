@@ -35,6 +35,7 @@ class Request extends Admin_Controller
 
 	public function index()
 	{
+		
 		$data['header'] = $this->home_model->getMyRequest();
 		$data['count_mysubmission'] = count($this->home_model->getMySubmissionList());
 		$data['count_approval_ec'] = count($this->inbox_model->get_my_ec_approver());
@@ -57,6 +58,8 @@ class Request extends Admin_Controller
 		/////////////////////////END TIME MANAGEMENT 2024////////////////////////////
 
 		$data['header_ec'] = $this->home_model->getMyRequestEC();
+		$appr = $this->m_global->getRow('*', 'exit_clearance_approval_request', ['id_form_request' => $data['header_ec'][0]['id'], 'approval_type' => 'RESIGNATION_LETTER']);
+		$data['is_last_approver'] = $this->inbox_model->isLastApprover($appr['id'], $this->session->userdata('employee_id'));
 		// dumper($data['header_ec']);
 		
 		foreach ($data['header_ec'] as &$row) {

@@ -872,3 +872,68 @@ if (!function_exists('status_mdcr_color')) {
         return '<span class="badge badge-pill badge-sm" style="background-color:'.$background_color.'; color:'.$color.'">'.$status.'</span>';
     }
 }
+if ( ! function_exists('full_indo_date'))
+{
+    function full_indo_date($date)
+    {
+        $convert = strtotime($date);
+        $convertDate = date('Y-m-d H:i:s', $convert);
+
+        $pecah  = explode("-", substr($convertDate, 0, 10));
+        $year   = $pecah[0];
+        $monthh = $pecah[1];
+        $day    = $pecah[2];
+        $pecah2 = explode(" ", substr($convertDate, 11, 8));
+        $pecah3 = explode(":", substr($convertDate, 11, 8));
+        $hour   = $pecah3[0];
+        $minute = $pecah3[1];
+        $second = $pecah3[2];
+        
+        $bulan  = ''; 
+        switch($monthh)
+        {
+            case '01':
+                 $bulan = 'Januari';
+                 break;
+            case '02':
+                 $bulan = 'Februari';
+                 break;
+            case '03':
+                 $bulan = 'Maret';
+                 break;
+            case '04':
+                 $bulan = 'April';
+                 break;
+            case '05':
+                 $bulan = 'Mei';
+                 break;
+            case '06':
+                 $bulan = 'Juni';
+                 break;
+            case '07':
+                 $bulan = 'Juli';
+                 break;
+            case '08':
+                 $bulan = 'Agustus';
+                 break;
+            case '09':
+                 $bulan = 'September';
+                 break;
+            case '10':
+                 $bulan = 'Oktober';
+                 break;
+            case '11':
+                 $bulan = 'November';
+                 break;
+            case '12':
+                 $bulan = 'Desember';
+                 break;
+         }    
+         if($hour == '00' && $minute == '00' && $second == '00') {
+            $result = $day.' '.$bulan.' '.$year;
+         } else {
+            $result = $day.' '.$bulan.' '.$year . ' ' . $hour . ':' . $minute . ':' . $second;
+        }
+         return $result;
+    }
+}

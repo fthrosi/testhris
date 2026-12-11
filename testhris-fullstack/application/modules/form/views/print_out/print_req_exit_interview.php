@@ -33,7 +33,7 @@
                 <tr>
                     <td width="50%" align="left"><b>Tanggal Bergabung</b><br><i style="font-size:7.5px;">Date of Hired</i></td>
                     <td width="5%" align="center">:</td>
-                    <td width="45%" ><?= !empty($employee['join_date']) ? indo_date($employee['join_date']) : '' ?></td>
+                    <td width="45%" ><?= !empty($employee['join_date']) ? full_indo_date($employee['join_date']) : '' ?></td>
                 </tr>
             </table>
         </td>
@@ -53,7 +53,7 @@
                 <tr>
                     <td width="50%" align="left"><b>Tanggal Keluar</b><br><i style="font-size:7.5px;">Date of Resign</i></td>
                     <td width="5%" align="center">:</td>
-                    <td width="45%" ><?= !empty($employee['last_date']) ? indo_date($employee['last_date']) : '' ?></td>
+                    <td width="45%" ><?= !empty($employee['last_date']) ? full_indo_date($employee['last_date']) : '' ?></td>
                 </tr>
             </table>
         </td>
@@ -73,7 +73,7 @@
                 <tr>
                     <td width="50%" align="left"><b>Masa Kerja</b><br><i style="font-size:7.5px;">Period of Work</i></td>
                     <td width="5%" align="center">:</td>
-                    <td width="45%" ><?= !empty($employee['last_date']) ? indo_date($employee['period_of_work']) : '' ?></td>
+                    <td width="45%" ><?= !empty($employee['last_date']) ? $employee['period_of_work'] : '' ?></td>
                 </tr>
             </table>
         </td>
@@ -209,7 +209,7 @@ foreach ($form as $q_id => $q):
                 <tr>
                     <td align="left">Date</td>
                     <td align="center">:</td>
-                    <td align="left" ><?= !empty($employee['tanggal_submit']) ? date('d-m-Y', strtotime($employee['tanggal_submit'])) : '' ?></td>
+                    <td align="left" ><?= !empty($employee['tanggal_submit']) ? full_indo_date(date('d-m-Y', strtotime($employee['tanggal_submit']))) : '' ?></td>
                 </tr>
             </table>
         </td>

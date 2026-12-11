@@ -6,6 +6,9 @@ $(document).on('click', '.add-handover', function () {
     $('#handover-modal').modal('show');
     $('#handover-modal .modal-title').text('Add Handover');
     $('#handover-form')[0].reset();
+    $('#btn-update').text('Save').prop('id', 'btn-save');
+    $('#pic-type-section input[name="pic_type"]').prop('disabled', false);
+    $('#existing-handover-document').hide().attr('href', '').text('');
     setPicType('employee');
     $('#pic-type-section').show();
 });
@@ -124,6 +127,8 @@ $(document).on('click', '.btn-edit-handover', function () {
     const status = $(this).data('status');
     const name = $(this).data('name');
     const email = $(this).data('email');
+    const filePath = $(this).data('file-path') || '';
+    const documentUrl = $(this).data('document-url') || '';
     $('#id_handover').val(id);
 
     setPicType('non-employee');
@@ -147,6 +152,14 @@ $(document).on('click', '.btn-edit-handover', function () {
     $('#non-employee-email').val(email);
     $('#employee-status, #non-employee-status').find('option[value=""]').prop('hidden', true);
     $('#non-employee-status').val(status);
+    if (filePath && documentUrl) {
+        $('#existing-handover-document')
+            .attr('href', documentUrl)
+            .text('View current document (' + filePath + ')')
+            .show();
+    } else {
+        $('#existing-handover-document').hide().attr('href', '').text('');
+    }
 
     // PIC tidak boleh diedit
     $('#non-employee-name').prop('disabled', true);
@@ -258,22 +271,36 @@ $(document).on('click', '.btn-delete-handover', function () {
         }
     });
 });
-$(document).on('click', '#submit-btn-handover', function () {
-    const select_length = parseInt($('#select_length').val());
-    const pic_length = parseInt($('#pic_length').val());
-    const isSelectEmpty = select_length === 0 || isNaN(select_length) ? true : false;
-    const isPicEmpty = pic_length === 0 || isNaN(pic_length) ? true : false;
-    if(!isSelectEmpty && isPicEmpty) {
+function validatePicHandoverCoverage() {
+    const picIds = $('#pic option').map(function () {
+        return this.value;
+    }).get().filter(Boolean);
+    const handoverPicIds = $('.btn-edit-handover').map(function () {
+        return String($(this).data('id'));
+    }).get();
+    const hasMissingHandover = picIds.some(function (id) {
+        return handoverPicIds.indexOf(String(id)) === -1;
+    });
+
+    if (hasMissingHandover) {
         Swal.fire({
             icon: 'error',
             title: 'Failed',
-            text: 'Please select at least one PIC before submitting the handover.',
+            text: 'Please add at least one handover item for every PIC in the list before submitting.',
             timer: 5000,
             timerProgressBar: true
         });
+        return false;
+    }
+
+    return true;
+}
+
+$(document).on('click', '#submit-btn-handover', function () {
+    if (!validatePicHandoverCoverage()) {
         return;
     }
-    
+
     const idFormRequest = $('#id_form_request').val();
     const id_form_handover = $(this).data('id');
     $.ajax({
@@ -359,19 +386,9 @@ $(document).on('click', '#update-handover', function () {
     });
 });
 $(document).on('click', '#submit-revise-btn-handover', function () {
-    const select_length = parseInt($('#select_length').val());
-    const pic_length = parseInt($('#pic_length').val());
     const ec_status = parseInt($('#ec_status').val());
-    const isSelectEmpty = select_length === 0 || isNaN(select_length) ? true : false;
-    const isPicEmpty = pic_length === 0 || isNaN(pic_length) ? true : false;
-    if(!isSelectEmpty && isPicEmpty) {
-        Swal.fire({
-            icon: 'error',
-            title: 'Failed',
-            text: 'Please select at least one PIC before submitting the handover.',
-            timer: 5000,
-            timerProgressBar: true
-        });
+
+    if (!validatePicHandoverCoverage()) {
         return;
     }
     if(ec_status !== 1){

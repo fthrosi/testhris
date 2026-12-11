@@ -26,7 +26,7 @@ $steps = [
     [
         'title' => 'Reference Letter',
         'icon'  => '<rect x="3" y="4" width="18" height="13" rx="1.5"/><path d="M6 8h12M6 11.5h8"/><circle cx="9" cy="19.5" r="2"/><path d="M7.5 20.8L6.5 23l2.5-1 2.5 1-1-2.2"/>',
-        'url'   => base_url("form/detail/EC/{$id}")
+        'url'   => base_url("form/reference_letter/{$id}")
     ],
 ];
 

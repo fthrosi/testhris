@@ -4,12 +4,14 @@
 
 .qr-result-page {
     width: 100%;
-    height: 100dvh;
+    min-height: 100vh;
+    min-height: 100dvh;
     padding: 40px 16px 30px;
     background: #f8f9fa;
     display: flex;
     align-items: center;
     justify-content: center;
+    box-sizing: border-box;
 }
 
 .qr-result-container {
@@ -287,4 +289,163 @@
         font-size: 15px;
     }
 
+}
+
+/* =========================================
+   DIGITAL SIGNATURE VERIFICATION
+   ========================================= */
+
+.signature-page {
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    background: #eef1f4;
+    color: #17212b;
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+.signature-card {
+    width: 100%;
+    max-width: 480px;
+    overflow: hidden;
+    background: #ffffff;
+    border: 1px solid #e3e7eb;
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(29, 43, 57, 0.1);
+}
+
+.signature-header {
+    min-height: 94px;
+    padding: 18px 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-sizing: border-box;
+    background: #526170;
+    color: #ffffff;
+}
+
+.signature-logo {
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    object-fit: cover;
+    object-position: left center;
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    border-radius: 9px;
+    background: #ffffff;
+}
+
+.signature-brand {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.signature-brand strong {
+    font-size: 13px;
+    letter-spacing: 0.04em;
+}
+
+.signature-brand span {
+    font-size: 10px;
+    letter-spacing: 0.04em;
+}
+
+.signature-content {
+    padding: 28px;
+}
+
+.signature-status {
+    min-height: 64px;
+    margin-bottom: 28px;
+    padding: 12px 18px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-sizing: border-box;
+    border: 1px solid #bcebd7;
+    border-radius: 11px;
+    background: #edfbf5;
+    color: #16704f;
+    font-size: 14px;
+}
+
+.signature-status-icon {
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #19ae80;
+    color: #ffffff;
+    font-size: 18px;
+}
+
+.signature-section + .signature-section {
+    margin-top: 26px;
+}
+
+.signature-section-title {
+    margin: 0 0 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #e5e9ed;
+    color: #75808a;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.signature-details {
+    margin: 0;
+}
+
+.signature-detail {
+    min-height: 38px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 9px 0;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.signature-detail dt {
+    color: #737e88;
+}
+
+.signature-detail dd {
+    max-width: 62%;
+    margin: 0;
+    color: #202a33;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+.signature-footer {
+    padding: 18px 12px;
+    border-top: 1px solid #e5e9ed;
+    background: #f8f9fa;
+    color: #68737d;
+    text-align: center;
+    font-size: 10px;
+}
+
+@media (max-width: 480px) {
+    .signature-page {
+        padding: 14px;
+    }
+
+    .signature-content {
+        padding: 24px;
+    }
 }
