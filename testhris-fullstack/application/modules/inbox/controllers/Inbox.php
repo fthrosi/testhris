@@ -41,6 +41,7 @@ class Inbox extends Admin_Controller
 		$this->load->model('services/m_services');
 		$this->date = date('Y-m-d H:i:s');
 		$this->year = date('Y');
+		// $this->load->module('form/Form');
 	}
 
 	public function index()
@@ -195,8 +196,10 @@ class Inbox extends Admin_Controller
 		$id = $this->input->post('id');
 		$notes = $this->input->post('notes');
 		$status = $this->input->post('status');
+		$lastdatehr = $this->input->post('last_date');
 		$resignation_letters = $this->m_global->find('exit_clearance_resignation_letters', 'id_form_request', $id)->row_array();
 		$form = $this->m_global->find('form_request', 'id', $resignation_letters['id_form_request'])->row_array();
+		$data_update = [];
 		if(empty($resignation_letters) || empty($form)){
 			$response = [
 				'status' => false,
@@ -219,7 +222,97 @@ class Inbox extends Admin_Controller
 		}
 		$appr = $this->m_global->getRow('*', 'exit_clearance_approval_request', ['id_form_request' => $form['id'], 'approval_type' => 'RESIGNATION_LETTER']);
 		$is_last_approver = $this->inbox_model->isLastApprover($appr['id'], $this->nik);
-		$approval = $this->inbox_model->approved($form['id'],'RESIGNATION_LETTER', $status, $notes, $is_last_approver);
+		if($is_last_approver){
+			$upload = isset($_FILES['resignationFile']) ? $_FILES['resignationFile'] : null;
+			$upload_error = isset($upload['error']) ? $upload['error'] : UPLOAD_ERR_NO_FILE;
+			$has_new_upload = $upload_error === UPLOAD_ERR_OK;
+			$uploaded_file_path = null;
+			$directory = FCPATH . 'assets/documents/document_resignation/' . $form['employee_id'] . '/resignation_letter/';
+			if (!is_dir($directory) && !mkdir($directory, 0775, true) && !is_dir($directory)) {
+				return $this->output
+					->set_content_type('application/json')
+					->set_status_header(500)
+					->set_output(json_encode([
+						'status' => false,
+						'message' => 'Unable to create the resignation letter directory.',
+					]));
+			}
+
+			if (!$has_new_upload && $upload_error !== UPLOAD_ERR_NO_FILE) {
+				return $this->output
+					->set_content_type('application/json')
+					->set_status_header(400)
+					->set_output(json_encode([
+						'status' => false,
+						'message' => 'The resignation letter upload failed. Please try again.',
+					]));
+			}
+
+			if ($has_new_upload) {
+				$temporary_file = $upload['tmp_name'];
+				$file_handle = fopen($temporary_file, 'rb');
+				if ($file_handle === false) {
+					return $this->output
+						->set_content_type('application/json')
+						->set_status_header(400)
+						->set_output(json_encode([
+							'status' => false,
+							'message' => 'Unable to verify the uploaded PDF.',
+						]));
+				}
+				$pdf_signature = fread($file_handle, 5);
+				fclose($file_handle);
+				if ($pdf_signature !== '%PDF-') {
+					return $this->output
+						->set_content_type('application/json')
+						->set_status_header(400)
+						->set_output(json_encode([
+							'status' => false,
+							'message' => 'The uploaded file is not a valid PDF.',
+						]));
+				}
+
+				$filename = 'Resignation_Letter_' . $req_id . '_' . uniqid() . '.pdf';
+				$config = [
+					'upload_path' => $directory,
+					'allowed_types' => 'pdf',
+					'file_name' => $filename,
+					'overwrite' => false,
+					'max_size' => 20480,
+				];
+				$this->load->library('upload');
+				$this->upload->initialize($config, true);
+				if (!$this->upload->do_upload('resignationFile')) {
+					return $this->output
+						->set_content_type('application/json')
+						->set_status_header(400)
+						->set_output(json_encode([
+							'status' => false,
+							'message' => trim(strip_tags($this->upload->display_errors())),
+						]));
+				}
+
+				$upload_data = $this->upload->data();
+				$filename = $upload_data['file_name'];
+				$uploaded_file_path = $upload_data['full_path'];
+			} else {
+				$filename = isset($resignation_letter['file_path']) ? basename($resignation_letter['file_path']) : '';
+				if ($filename === '' || !is_file($directory . $filename)) {
+					return $this->output
+						->set_content_type('application/json')
+						->set_status_header(400)
+						->set_output(json_encode([
+							'status' => false,
+							'message' => 'The saved resignation letter is missing. Please upload the PDF again.',
+						]));
+				}
+			}
+			$data_update = [
+				'file_path' => $filename,
+				'last_date' => date('Y-m-d', strtotime($lastdatehr)),
+			];
+		}
+		$approval = $this->inbox_model->approved($form['id'],'RESIGNATION_LETTER', $status, $notes, $is_last_approver, $data_update);
 		if($approval === false){
 			$response = [
 				'status' => false,
@@ -468,6 +561,7 @@ class Inbox extends Admin_Controller
 		$resignation_letter = $this->m_global->find('exit_clearance_resignation_letters', 'id_form_request', $id)->row_array();
 		
 		foreach($approver as $app){
+			$last = $this->inbox_model->isLastApprover($appr['id'], $app['id_approver']);
 			$status_approve = (int) $app['status'] === 0 ? "In Progress" : ((int) $app['status'] === 2 ? "Revised" : ((int) $app['status'] === 1 ? "Approved" : "Cancelled by User"));
 			$data['approval'][] =[
 				'layer' => $app['sequence'],
@@ -475,7 +569,11 @@ class Inbox extends Admin_Controller
 				'email' => decrypt($app['email']),
 				'status' => $status_approve,
 				'acted_at' => $app['acted_at'],
+				'last_app' => $last
 			];
+			if($last){
+				$data['last_approved'] = $app['status'] === 1 ? true : false;
+			}
 		}
 		$data['roles'] = $this->roles;
 		$data['resignation_letter'] = $this->m_global->find('exit_clearance_resignation_letters', 'id_form_request', $id)->row_array();
@@ -6358,6 +6456,15 @@ class Inbox extends Admin_Controller
 		$id_exit_clearance = $this->input->post('id_exit_clearance');
 		$id_form = $this->input->post('id_form');
 		$id_section = $this->input->post('id_section');
+		// $exit_clearance = $this->m_global->find('exit_clearance', 'id_form_request', $id_request)->row_array();
+		// $verificator = $this->m_global->find('v_hris_employee_updated', 'nik', $this->nik)->row_array();	
+		// $data_generate = [
+		// 		'name' => decrypt($verificator['complete_name']),
+		// 		'tanggal_approve' => indo_date($this->date),
+		// 	];
+		// $this->load->module('form/Form');
+		// $this->form->getItemExitInterview($exit_clearance['id'], 'qr-code-appr-ei.png', $this->nik, $data_generate);
+			// dumper($data_generate);
 		if($type === "approver" && ($notes !== "" || $notes !== null)){
 			$data_note = [
 				'id_exit_clearance' => $id_exit_clearance,
@@ -6473,7 +6580,13 @@ class Inbox extends Admin_Controller
 			$rl = $this->m_global->find('exit_clearance_resignation_letters', 'id_form_request', $exit_clearance['id_form_request'])->row_array();
 			$email_data = $this->form_model->getDataRLEmail($rl['id']);
 			$notes_history = $this->inbox_model->getNotesRL($exit_clearance['id'], 'id_exit_clearance');
-			$verificator = $this->m_global->find('v_hris_employee_updated', 'nik', $this->nik)->row_array();		
+			$verificator = $this->m_global->find('v_hris_employee_updated', 'nik', $this->nik)->row_array();	
+			$data_generate = [
+				'name' => decrypt($verificator['complete_name']),
+				'tanggal_approve' => full_indo_date($this->date),
+			];
+			$this->load->module('form/Form');
+			$this->form->getItemExitInterview($exit_clearance['id'], 'qr-code-appr-ei.png', $this->nik, $data_generate);
 			$dataEmail =[
 				'verificator_name' => decrypt($verificator['complete_name']),
 				'req_number' => $email_data['request_number'],
@@ -6593,6 +6706,7 @@ class Inbox extends Admin_Controller
 					$this->logs('Request Approval EC', $rl['id_form_request'], 'Failed to send Email to verificator');
 				}
 			}
+			
 		
 		$response = [
 			'status' => true,

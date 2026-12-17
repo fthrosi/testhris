@@ -1,5 +1,6 @@
 <link rel="stylesheet" href="<?= base_url(); ?>assets/v2/css/exit_clearance/exit_form.css?ver=<?= $version ?? date('Y-m-d H:i:s'); ?>">
 <link rel="stylesheet" href="<?= base_url(); ?>assets/v2/css/exit_clearance/ec_approver.css?ver=<?= $version ?? date('Y-m-d H:i:s'); ?>">
+<link rel="stylesheet" href="<?= base_url(); ?>assets/v2/css/exit_clearance/exit_interview.css?ver=<?= $version ?? date('Y-m-d H:i:s'); ?>">
 <link
     rel="stylesheet"
     href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css"
@@ -288,6 +289,128 @@
                 </table>
             </div>
         </div>
+    <?php endif; ?>
+    <?php if($is_ei ): ?>
+        <div class="wrap-submit-rl">
+            <div class="title-section-resign">
+                    <div class="title-step-resign">
+                        Form Exit Interview
+                    </div>
+            </div>
+            <div class="">
+                <form id="exitInterviewForm" class="exit-interview-form">
+                    <?php $no = 1; ?>
+                    <?php foreach ($form_ei as $f): ?>
+                        <?php if($f['question_type'] === 'text'): ?>
+                            <div class="input-interview form-grid">
+                                <label class="label-marker" style="color: #000000; font-weight: 600; flex-shrink: 0; margin: 0;"> <?= $no++; ?>.</label>
+                                <div class="input-interview-text">
+                                    <div class="input-interview-label">
+                                        <label class="question-text">
+                                            <?= $f['question'] ?? ''; ?>
+                                        </label>
+                                        <label class="question-translation">
+                                            <?= $f['translation'] ?? ''; ?>
+                                        </label>
+                                    </div>
+                                    <textarea disabled <?= (int)$f['is_required'] === 1 ? 'required' : ''; ?> maxlength="255" style="width: 100%;" name="<?= $f['id'] ?? ''; ?>" id=""><?= html_escape($f['answer'] ?? ''); ?></textarea>
+                                </div>
+                            </div>
+                        <?php elseif($f['question_type'] === 'radio'): ?>
+                            <div class="input-interview form-grid">
+                                <label class="label-marker" style="color: #000000; font-weight: 600; flex-shrink: 0; margin: 0;"> <?= $no++; ?>.</label>
+                                <div class="input-interview-text">
+                                    <div class="input-interview-label">
+                                        <label class="question-text">
+                                            <?= $f['question'] ?? ''; ?>
+                                        </label>
+                                        <?php if(!empty($f['translation'])): ?>
+                                            <label class="question-translation">
+                                                <?= $f['translation'] ?? ''; ?>
+                                            </label>
+                                        <?php endif; ?>
+                                    </div>
+                                    <div class="input-interview-radio">
+                                        <?php foreach ($f['option_form'] as $o): ?>
+                                            <div class="input-interview-radio-item">
+                                                <input disabled <?= $f['answer'] === $o['value'] ? 'checked' : ''; ?> <?= (int)$f['is_required'] === 1 ? 'required' : ''; ?> type="radio" name="<?= $f['id'] ?? ''; ?>" value="<?= $o['value'] ?? ''; ?>" id="<?= $o['id'] ?? ''; ?>">
+                                                <div class="input-interview-radio-label">
+                                                    <label style="color: #000000; margin: 0;" for="<?= $o['id'] ?? ''; ?>"><?= $o['label'] ?? ''; ?></label>
+                                                    <?php if(!empty($o['translation'])): ?>
+                                                        <label style="color: #6c757d; margin: 0;" for="<?= $o['id'] ?? ''; ?>"><?= $o['translation'] ?? ''; ?></label>
+                                                    <?php endif; ?>
+                                                </div>
+                                            </div>
+                                        <?php endforeach; ?>
+                                    </div>
+                                </div>
+                            </div>
+                        <?php endif; ?>
+                        <?php foreach ($f['children_form'] as $c): ?>
+                            <?php if($c['question_type'] === 'text'): ?>
+                                <div class="input-interview form-grid-child">
+                                    <div class="input-interview-text">
+                                        <div class="input-interview-label">
+                                            <label class="question-text">
+                                                <?= $c['question'] ?? ''; ?>
+                                            </label>
+                                            <label class="question-translation">
+                                                <?= $c['translation'] ?? ''; ?>
+                                            </label>
+                                        </div>
+                                        <textarea disabled <?= (int)$c['is_required'] === 1 ? 'required' : ''; ?> maxlength="255" style="width: 100%;" name="<?= $c['id'] ?? ''; ?>" id=""><?= html_escape($c['answer'] ?? ''); ?></textarea>
+                                    </div>
+                                </div>
+                            <?php elseif($c['question_type'] === 'radio'): ?>
+                                <div class="input-interview form-grid-child">
+                                    <div class="input-interview-text">
+                                        <div class="input-interview-label">
+                                            <label class="question-text">
+                                                <?= $c['question'] ?? ''; ?>
+                                            </label>
+                                            <?php if(!empty($c['translation'])): ?>
+                                                <label class="question-translation">
+                                                    <?= $c['translation'] ?? ''; ?>
+                                                </label>
+                                            <?php endif; ?>
+                                        </div>
+                                        <div class="input-interview-radio">
+                                            <?php foreach ($c['option_form'] as $co): ?>
+                                                <div class="input-interview-radio-item">
+                                                    <input disabled <?= $c['answer'] === $co['value'] ? 'checked' : ''; ?> <?= (int)$c['is_required'] === 1 ? 'required' : ''; ?> type="radio" name="<?= $c['id'] ?? ''; ?>" value="<?= $co['value'] ?? ''; ?>" id="<?= $co['id'] ?? ''; ?>">
+                                                    <div class="input-interview-radio-label">
+                                                        <label style="color: #000000; margin: 0;" for="<?= $co['id'] ?? ''; ?>"><?= $co['label'] ?? ''; ?></label>
+                                                        <?php if(!empty($co['translation'])): ?>
+                                                            <label style="color: #6c757d; margin: 0;" for="<?= $co['id'] ?? ''; ?>"><?= $co['translation'] ?? ''; ?></label>
+                                                        <?php endif; ?>
+                                                    </div>
+                                                </div>
+                                            <?php endforeach; ?>
+                                        </div>
+                                    </div>
+                                </div>
+                            <?php elseif($c['question_type'] === 'label'): ?>
+                                <div class="input-interview input-interview-label-type form-grid-child">
+                                    <label class="label-marker" style="color: #000000; font-weight: 600; flex-shrink: 0; margin: 0;">*)</label>
+                                    <div class="input-interview-text">
+                                        <div class="input-interview-label">
+                                            <label class="question-text">
+                                                <?= $c['question'] ?? ''; ?>
+                                            </label>
+                                            <?php if(!empty($c['translation'])): ?>
+                                                <label class="question-translation">
+                                                    <?= $c['translation'] ?? ''; ?>
+                                                </label>
+                                            <?php endif; ?>
+                                        </div>
+                                    </div>
+                                </div>
+                            <?php endif; ?>
+                        <?php endforeach; ?> 
+                    <?php endforeach; ?>
+                </form>
+            </div>
+    </div>
     <?php endif; ?>
     <?php
         $data = [

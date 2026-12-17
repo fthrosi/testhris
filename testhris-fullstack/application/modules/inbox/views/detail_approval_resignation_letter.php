@@ -7,6 +7,7 @@
     $last_working_date = !empty($resignation_letter['last_date']) ? date('d F Y', strtotime($resignation_letter['last_date'])) : '';
     $notes = isset($resignation_letter['notes']) ? $resignation_letter['notes'] : '';
     $filename = isset($resignation_letter['file_path']) ? $resignation_letter['file_path'] : '';
+    $preview_url = base_url('form/view_resignation_letter/' . rawurlencode((string) $form_request['employee_id']) . '/' . rawurlencode(basename($filename)));
     $is_generated = !empty($filename);
     $is_user = isset($form_request['employee_id']) && $form_request['employee_id'] === $this->emp_id;
     if($roles){
@@ -37,6 +38,7 @@
                     <th class="w-20">Approval Email</th>
                     <th class="w-10">Status</th>
                     <th class="w-10 text-left">Date</th>
+                    <th class="w-10 text-left">Action</th>
                 </tr>
             </thead>
             <tbody>
@@ -51,14 +53,23 @@
                             <?= str_replace('.000','', $value['acted_at']);?>
                         <?php endif; ?>
                     </td>
-                    
+                    <td>
+                        <?php if($value['last_app']): ?>
+                            <a href="<?= base_url('inbox/detail_req_resignation_letter_hr/'.encode_url($header['id_form_request'])) ?>" class="btn btn-sm btn-primary">View</a>
+                        <?php else: ?>
+                            <a href="<?= base_url('inbox/detail_req_resignation_letter/'.encode_url($header['id_form_request'])) ?>" class="btn btn-sm btn-primary">View</a>
+                        <?php endif; ?>
+                    </td>
                 </tr>
                 <?php } ?>
             </tbody>
         </table>
     </div>
-    <iframe src="<?= base_url('form/view_resignation_letter/'.$form_request['employee_id'] . '/' . $resignation_letter['file_path'] .'#sidebar=0&zoom=100') ?>" width="100%" height="600px" style="border: none;"></iframe>
-
+    <?php
+        if($resignation_letter['type'] === "RESIGN"):
+    ?>
+    <iframe name="resignationLetterPreview" title="Resignation letter PDF preview" src="<?= $preview_url ?>#toolbar=0&navpanes=0&zoom=100" width="100%" height="600px" style="border: none;"></iframe>
+    <?php endif; ?>
      <div class="notes-field">
             <div class="notes-field-label">
                     Additional Notes Requestor
@@ -77,7 +88,7 @@
         <input type="hidden" id="can_approve" value="<?= $can_approve ?>">
         <button id="approve_back" type="reset" class="btn btn-warning">Back</button>
         <?php if ($can_approve && (int)$resignation_letter['status'] !== 0): ?>
-            <?php if ((int)$header['status'] === 0): ?>
+            <?php if (!$last_approved): ?>
                 <button id="revise_btn" type="button" class="btn btn-danger">Revise</button>
             <?php endif; ?>
             <?php if (!$just_view): ?>

@@ -116,7 +116,7 @@ class Inbox_model extends CI_Model {
 			return [];
 		}
 	}
-	public function approved($id,$type,$status, $notes = '', $is_last = false)
+	public function approved($id,$type,$status, $notes = '', $is_last = false, $data = [])
 	{
 		if($status === 'Revised'){
 			$status_new = 2;
@@ -157,9 +157,10 @@ class Inbox_model extends CI_Model {
 				return false;
 			}
 		}else{
+			$data_update = array_merge($data, ['status' => $status_new]);
 			if($is_last === true && $type === 'RESIGNATION_LETTER'){
 				$this->db->update('exit_clearance_approval_request',['status' => $status_approval,'completed_at' => $this->date], ['id_form_request' => $id, 'approval_type' => $type]);
-				$this->db->update($table, ['status' => $status_new], ['id_form_request' => $id]);
+				$this->db->update($table, $data_update, ['id_form_request' => $id]);
 				$exit = $this->db->get_where('exit_clearance',['id_form_request' => $id])->row_array();
 				$type = $this->db->select('id,code')->where_in('code', ['EC','EI'])->get('exit_clearance_form_types')->result_array();
 				$ids = array_column($type, 'id', 'code');
@@ -2602,7 +2603,7 @@ class Inbox_model extends CI_Model {
 	}
 	public function getApproverResignation($request_id)
 	{
-		$this->db->select('e.id_employee,e.complete_name,e.email, s.status, s.acted_at, s.sequence');
+		$this->db->select('e.id_employee,e.complete_name,e.email, s.status, s.acted_at, s.sequence, s.id_approver');
 		$this->db->from('hris_employee e');
 		$this->db->join(
 			'exit_clearance_approval_steps s',

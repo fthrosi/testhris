@@ -19,11 +19,7 @@ $('#resignation_date').on('changeDate', function(e) {
     var date = $(this).val();
     var notice_period = parseInt($('#notice_period').val());
     var formattedDate = calculate_last_day(date, notice_period);
-    $('#is_generated').val('0');
-    $('#filename').val('');
     $('#last_working_date').val(formattedDate);
-    $('#generated_rl_pdf').hide();
-    updateGenerateButton();
 });
 $(document).on('click', '#cancel_btn_edit', function() {
     var is_user = $('#is_user').val() === '1';
@@ -81,24 +77,6 @@ $(document).on('click', '#cancel_btn', function() {
 $(document).on('click', '#back_btn_user', function() {
         window.location.href = base_url + 'home/request';
 });
-var generatedResignationDate = '';
-
-function updateGenerateButton() {
-    var resignationDate = $('#resignation_date').val();
-    var is_submitted = $('#is_submitted').val() === '1';
-    var just_view = $('#just_view').val() === '1'; 
-    var $filename = $('#filename').val() !== '';
-    if (is_submitted || just_view || $filename) {
-        $('#generate_rl').prop('disabled', true);
-        return;
-    }else{
-       var canGenerate = resignationDate && resignationDate !== generatedResignationDate;
-
-        $('#generate_rl').prop('disabled', !canGenerate); 
-    }
-    
-}
-
 
 function calculate_last_day($resignationDate, $noticeMonth)
     {
@@ -126,7 +104,6 @@ function calculate_last_day($resignationDate, $noticeMonth)
         date.setDate(
             targetDay
         );
-        console.log("ini disini date awal",date);
 
         // Jika tanggal asli tersedia di bulan tujuan,
         // kurangi 1 hari.
@@ -134,7 +111,6 @@ function calculate_last_day($resignationDate, $noticeMonth)
         if (originalDay <= daysInTargetMonth) {
             date.setHours(date.getHours() - 24);
         }
-        console.log("ini disini date akhir",date);
         return formatDateIndonesia(date);
     }
 function formatDateIndonesia(date) {
@@ -159,89 +135,6 @@ function formatDateIndonesia(date) {
 
     return `${day} ${month} ${year}`;
 }
-
-$('#generate_rl').on('click', function() {
-    var request_id = $('#request_id').val();
-    var resignation_date = $('#resignation_date').val();
-    var last_working_date = $('#last_working_date').val();
-    var notes = $('#notes').val();
-
-    if (!resignation_date || !last_working_date) {
-        Swal.fire({
-            icon: 'warning',
-            title: 'Incomplete Data',
-            text: 'Please fill in both resignation date and last working date.',
-            timer: 5000,
-            timerProgressBar: true,
-        });
-        return;
-    }
-    Swal.fire({
-        title: 'Generate Resignation Letter',
-        text: 'Please wait...',
-        allowOutsideClick: false,
-        allowEscapeKey: false,
-        didOpen: () => {
-            Swal.showLoading();
-        }
-    });
-
-    $.ajax({
-        url: base_url + 'form/generate_resignation_letter',
-        type: 'POST',
-        data: {
-            request_id: request_id,
-            resignation_date: resignation_date,
-            notes: notes,
-            last_working_date: last_working_date
-        },
-        dataType: 'json',
-
-        success: function (response) {
-
-            if (response.status) {
-
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Success',
-                    text: 'Resignation letter generated successfully.',
-                    confirmButtonText: 'Close',
-                    timer: 5000,
-                    timerProgressBar: true,
-                });
-                $('#filename').val(response.filename);
-                generatedResignationDate = resignation_date;
-                $('#generate_rl').prop('disabled', true);
-                $('#generated_rl_pdf').show();
-                $('#is_generated').val('1');
-
-            } else {
-
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Failed',
-                    text: response.message || 'Failed to generate resignation letter.',
-                    timer: 5000,
-                    timerProgressBar: true,
-                });
-
-            }
-        },
-
-        error: function (xhr) {
-
-            Swal.fire({
-                icon: 'error',
-                title: 'Error',
-                text: 'Something went wrong while generating the letter.',
-                timer: 5000,
-                timerProgressBar: true,
-            });
-
-        }
-    });
-
-});
 $('#generated_rl_pdf').on('click', function() {
     var filename = $('#filename').val();
     var employee_id = $('#employee_id').val();
@@ -255,12 +148,43 @@ $('#form-submit-rl').on('submit', function(e) {
     e.preventDefault();
 
     var form = $(this);
-
+    var submitData = new FormData(this);
     var resignation_date = $('#resignation_date').val();
     var last_working_date = $('#last_working_date').val();
     var notes = $('#notes').val();
     var id_request = $('#id_encode').val();
+    var fileInput = $('#resignationFile').get(0);
+    var file = fileInput && fileInput.files[0];
+    var hasExistingFile = $('#has_resignation_letter').val() === '1';
+    var type = $('#type').val();
+    if(type === 'RESIGN'){
+        if (!file && !hasExistingFile) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'PDF Required',
+                text: 'Please select a PDF resignation letter.',
+            });
+            return;
+        }
 
+        if (file && !/\.pdf$/i.test(file.name)) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'PDF Required',
+                text: 'Please select a PDF resignation letter.',
+            });
+            return;
+        }
+
+        if (file && file.size > 20 * 1024 * 1024) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'File Too Large',
+                text: 'The PDF must be 20 MB or smaller.',
+            });
+            return;
+        }
+    }
     if (!resignation_date || !last_working_date) {
         Swal.fire({
             icon: 'warning',
@@ -272,26 +196,17 @@ $('#form-submit-rl').on('submit', function(e) {
 
         return;
     }
-    if ($('#is_generated').val() !== '1') {
-        Swal.fire({
-            icon: 'warning',
-            title: 'Resignation Letter Not Generated',
-            text: 'Please generate the resignation letter before submitting.',
-            timer: 5000,
-        timerProgressBar: true,
-        });
-        return;
-    }
+    submitData.append('request_id', $('#request_id').val());
+    submitData.append('resignation_date', resignation_date);
+    submitData.append('last_working_date', last_working_date);
+    submitData.append('notes', notes);
 
     $.ajax({
         url: form.attr('action'),
         type: 'POST',
-        data: {
-            request_id: $('#request_id').val(),
-            resignation_date: resignation_date,
-            last_working_date: last_working_date,
-            notes: notes
-        },
+        data: submitData,
+        processData: false,
+        contentType: false,
         dataType: 'json',
 
         beforeSend: function() {
@@ -335,13 +250,14 @@ $('#form-submit-rl').on('submit', function(e) {
         },
 
         error: function(xhr) {
-
-            console.log(xhr.responseText);
+            var message = xhr.responseJSON && xhr.responseJSON.message
+                ? xhr.responseJSON.message
+                : 'Something went wrong while submitting the resignation request.';
 
             Swal.fire({
                 icon: 'error',
                 title: 'Error',
-                text: 'Something went wrong while submitting the resignation request.',
+                text: message,
                 timer: 5000,
                 timerProgressBar: true
             });
@@ -369,9 +285,9 @@ $('#btn_edit').on('click', function(e) {
                 $('#cancel_btn').hide();
                 $('#edit_mode').val('1');
                 $('#resignation_date, #notes').prop('readonly', false);
+                $('#resignationFile').prop('disabled', false);
                 $('#submit_btn').show();
                 initResignationDatepicker();
-                updateGenerateButton();
             } else {
                 Swal.fire({
                     icon: 'error',
@@ -842,4 +758,137 @@ $(document).on('click', '.approval_ec_btn',function(e) {
 });
 $(document).on('click', '#approve_ec_back', function() {
         window.location.href = base_url + 'inbox/approval_resignation_letter';
+});
+
+var resignationFilePreviewUrl = null;
+var resignationFileInitialState = null;
+
+function updateFileUI(input) {
+  const dropzone = document.getElementById('dropzoneArea');
+  const titleEl = document.getElementById('fileTitle');
+  const metaEl = document.getElementById('fileMeta');
+  const btnEl = document.getElementById('browseBtnText');
+
+  if (!resignationFileInitialState) {
+    resignationFileInitialState = {
+      title: titleEl.textContent,
+      href: titleEl.getAttribute('href'),
+      meta: metaEl.textContent,
+      button: btnEl.textContent,
+      hasFile: dropzone.classList.contains('has-file')
+    };
+  }
+
+  if (input.files && input.files[0]) {
+    const file = input.files[0];
+    const sizeMB = file.size / (1024 * 1024);
+
+    if (sizeMB > 20) {
+      alert('Ukuran file maksimal 20 MB.');
+      input.value = '';
+      if (resignationFilePreviewUrl) {
+        URL.revokeObjectURL(resignationFilePreviewUrl);
+        resignationFilePreviewUrl = null;
+      }
+      if (resignationFileInitialState.href) {
+        titleEl.href = resignationFileInitialState.href;
+      } else {
+        titleEl.removeAttribute('href');
+      }
+      titleEl.textContent = resignationFileInitialState.title;
+      metaEl.textContent = resignationFileInitialState.meta;
+      btnEl.textContent = resignationFileInitialState.button;
+      dropzone.classList.toggle('has-file', resignationFileInitialState.hasFile);
+      return;
+    }
+
+    if (resignationFilePreviewUrl) {
+      URL.revokeObjectURL(resignationFilePreviewUrl);
+    }
+    resignationFilePreviewUrl = URL.createObjectURL(new Blob([file], { type: 'application/pdf' }));
+    dropzone.classList.add('has-file');
+    titleEl.textContent = file.name;
+    titleEl.href = resignationFilePreviewUrl;
+    titleEl.target = '_blank';
+    titleEl.rel = 'noopener noreferrer';
+    metaEl.textContent = sizeMB.toFixed(2) + ' MB • Klik nama file untuk preview';
+    btnEl.textContent = 'Ganti File';
+  }
+}
+
+$(document).on('click', '#browseBtnText', function(e) {
+  e.stopPropagation();
+  document.getElementById('resignationFile').click();
+});
+
+$(document).on('click', '#dropzoneArea', function(e) {
+  if ($(e.target).closest('#fileTitle[href], #browseBtnText').length) {
+    return;
+  }
+  document.getElementById('resignationFile').click();
+});
+$(document).on('click', '.ob-card', function(e) {
+    e.preventDefault();
+    var formType = $(this).data('data');
+
+  $.ajax({
+    url: "form/initial_create/EC?type=" + formType,
+    type: "POST",
+    dataType: "json",
+    beforeSend: function () {
+      Swal.fire({
+        title: 'Waiting...',
+        allowOutsideClick: false,
+        onOpen: function () {
+            Swal.showLoading();
+        }
+    });
+    },
+    success: function (response) {
+      if (response.status == 1) {
+        $(".textCreateForm").html("Proceed");
+        Swal.fire({
+          position: "top-center",
+          icon: "info",
+          title: response.message,
+          showConfirmButton: false,
+          timer: 1500,
+        });
+        window.location.href ="form/detail/" + response.form + "/" + response.id;
+      } else {
+        if (response.status == 2) {
+          Swal.fire({
+            position: "top-center",
+            icon: "error",
+            title: response.message,
+            showConfirmButton: false,
+            timer: 4500,
+          });
+          // location.reload();
+        } else if (response.status == 9) {
+          Swal.fire({
+            position: "top-center",
+            icon: "error",
+            title: response.message,
+            showConfirmButton: false,
+            timer: 4500,
+          });
+          return false;
+        } else {
+          console.log(response);
+          alert("Oops, please refresh the page and try again.");
+        }
+      }
+    },
+    error: function (response) {
+      $(".textCreateForm").html("Proceed");
+      Swal.fire({
+        position: "top-center",
+        icon: "error",
+        title: "Something wrong. Please re-login and try again.",
+        showConfirmButton: false,
+        timer: 2000,
+      });
+    },
+  });
 });

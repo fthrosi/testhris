@@ -163,6 +163,17 @@ $('#btn_hr_revise').on('click', function(e) {
         return;
     }
     var id = $('#request_id').val();
+    var lastdatehr = $('#last_working_date_hr').val();
+    if(!lastdatehr){
+        Swal.fire({
+            icon: 'warning',
+            title: 'Incomplete Data',
+            text: 'Please fill in the last working date.',
+            timer: 5000,
+            timerProgressBar: true,
+        });
+        return;
+    }
 
     Swal.fire({
         title: 'Are you sure?',
@@ -251,6 +262,56 @@ $('#btn_hr_revise').on('click', function(e) {
 $('#btn_hr_approve').on('click', function(e) {
     e.preventDefault();
     var id = $('#request_id').val();
+    var lastdatehr = $('#last_working_date_hr').val();
+    var type = $('#type').val();
+    var fileInput = $('#resignationFile').get(0);
+    var file = fileInput && fileInput.files[0];
+    var hasExistingFile = $('#has_resignation_letter').val() === '1';
+    var formData = new FormData();
+    if(!lastdatehr){
+        Swal.fire({
+            icon: 'warning',
+            title: 'Incomplete Data',
+            text: 'Please fill in the last working date.',
+            timer: 5000,
+            timerProgressBar: true,
+        });
+        return;
+    }
+    if(type !== "RESIGN"){
+        if (!file && !hasExistingFile) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'PDF Required',
+                text: 'Please select a PDF resignation letter.',
+            });
+            return;
+        }
+
+        if (file && !/\.pdf$/i.test(file.name)) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'PDF Required',
+                text: 'Please select a PDF resignation letter.',
+            });
+            return;
+        }
+
+        if (file && file.size > 20 * 1024 * 1024) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'File Too Large',
+                text: 'The PDF must be 20 MB or smaller.',
+            });
+            return;
+        }
+    }
+    formData.append('id', id);
+    formData.append('status', 'Approved');
+    formData.append('last_date', lastdatehr);
+    if (file) {
+        formData.append('resignationFile', file);
+    }
 
     Swal.fire({
         title: 'Are you sure?',
@@ -267,10 +328,9 @@ $('#btn_hr_approve').on('click', function(e) {
             $.ajax({
                 url: base_url + 'inbox/do_approval_resignation_letter',
                 type: 'POST',
-                data: {
-                    id: id,
-                    status: "Approved",
-                },
+                data: formData,
+                processData: false,
+                contentType: false,
                 dataType: 'json',
 
                 beforeSend: function() {

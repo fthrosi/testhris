@@ -7,10 +7,10 @@ $("#create_step_one").click(function (e) {
   if (formType == "") {
     alert("Please select form");
     return false;
-  } else if (formType == "TM") {
+  } else if (formType == "TM" || formType == "EC") {
     window.location.href = "form/overview/" + formType;
     return false;
-  }
+  } 
 
   $.ajax({
     url: "form/initial_create/" + formType,

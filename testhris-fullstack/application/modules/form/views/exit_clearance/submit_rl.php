@@ -1,13 +1,14 @@
 <?php 
         $resignation_letter = isset($resignation_letter) ? $resignation_letter : array();
-        $is_submitted = isset($resignation_letter['status']) && (int) $resignation_letter['status'] === 1;
         $can_edit = isset($resignation_letter['status']) && (int) $resignation_letter['status'] === 1;
         $just_view = isset($resignation_letter['status']) && ((int) $resignation_letter['status'] === 3 || (int) $resignation_letter['status'] === 4 );
         $resignation_date = !empty($resignation_letter['resignation_date']) ? date('d F Y', strtotime($resignation_letter['resignation_date'])) : '';
         $last_working_date = !empty($resignation_letter['last_date']) ? date('d F Y', strtotime($resignation_letter['last_date'])) : '';
+        $last_date_user = !empty($resignation_letter['last_date_user']) ? date('d F Y', strtotime($resignation_letter['last_date_user'])) : '';
         $notes = isset($resignation_letter['notes']) ? $resignation_letter['notes'] : '';
+        $is_submitted = isset($resignation_letter['status']) && (int) $resignation_letter['status'] === 1;
         $filename = isset($resignation_letter['file_path']) ? $resignation_letter['file_path'] : '';
-        $is_generated = !empty($filename);
+        $has_resignation_letter = !empty($filename);
         $is_user = isset($form_request['employee_id']) && $form_request['employee_id'] === $nik;
         $id_ecode = encode_url($header['id_form_request']);
         $is_revised = isset($resignation_letter['status']) && (int) $resignation_letter['status'] === 2;
@@ -20,10 +21,11 @@
         <input type="hidden" class="hidden" id="just_view" value="<?= $just_view ? '1' : '0' ?>">
         <input type="hidden" class="hidden" id="edit_mode" value="0">
         <input type="hidden" class="hidden" id="filename" value="<?= htmlspecialchars($filename, ENT_QUOTES, 'UTF-8') ?>">
-        <input type="hidden" class="hidden" id="is_generated" value="<?= $is_generated ? '1' : '0' ?>">
+        <input type="hidden" class="hidden" id="has_resignation_letter" value="<?= $has_resignation_letter ? '1' : '0' ?>">
         <input type="hidden" class="hidden" id="is_user" value="<?= $is_user ? '1' : '0' ?>">
         <input type="hidden" class="hidden" id="id_encode" value="<?= $id_ecode ?>">
         <input type="hidden" class="hidden" id="employee_id" value="<?= $form_request['employee_id'] ?>">
+        <input type="hidden" class="hidden" id="type" value="<?= $resignation_letter['type'] ?>">
         <div class="title-section-resign">
                 <div class="number-step-resign">
                         1
@@ -33,7 +35,7 @@
                 </div>
         </div>
         <div class="content-submit-rl">
-                <form class="form-submit-rl" id="form-submit-rl" method="POST" action="<?= base_url('form/update_resignation_letter') ?>">
+                <form class="form-submit-rl" id="form-submit-rl" method="POST" enctype="multipart/form-data" action="<?= base_url('form/update_resignation_letter') ?>">
                         <div class="form-group-resign">
                                 <div class="date-field">
                                         <div class="date-field-label">
@@ -52,7 +54,20 @@
                                 </div>
                                 <div class="date-field">
                                         <div class="date-field-label">
-                                                Last Working Date
+                                                Last Working Date User
+                                        </div>
+
+                                        <input
+                                                type="text"
+                                                id="last_working_date"
+                                                class="form-control date-field-input last-date"
+                                                value="<?= htmlspecialchars($last_date_user, ENT_QUOTES, 'UTF-8') ?>"
+                                                readonly
+                                        >
+                                </div>
+                                <div class="date-field">
+                                        <div class="date-field-label">
+                                                Last Working Date HR
                                         </div>
 
                                         <input
@@ -64,6 +79,31 @@
                                         >
                                 </div>
                         </div>
+                        <?php 
+                                if($resignation_letter['type'] === 'RESIGN'):
+                        ?>
+                                <div class="custom-file-wrapper">
+                                        <span class="custom-file-label-title">Upload Resignation Letter (PDF, max 20 MB)</span>
+
+                                        <!-- Input asli disembunyikan, tetap pakai name="..." yang sama dengan backend CI3 -->
+                                        <input type="file" name="resignation_letter" id="resignationFile" accept=".pdf,application/pdf" hidden onchange="updateFileUI(this)" <?= $is_submitted || $just_view || !$is_user ? 'disabled' : '' ?>>
+
+                                        <div id="dropzoneArea" class="custom-dropzone <?= $has_resignation_letter ? 'has-file' : '' ?>">
+                                                <div class="dropzone-info">
+                                                <div class="pdf-badge">PDF</div>
+                                                <div class="file-text-wrap">
+                                                        <a
+                                                                id="fileTitle"
+                                                                class="file-main-text"
+                                                                <?= $has_resignation_letter ? 'href="' . base_url('form/view_resignation_letter/' . rawurlencode((string) $form_request['employee_id']) . '/' . rawurlencode(basename($filename))) . '" target="_blank" rel="noopener noreferrer"' : '' ?>
+                                                        ><?= $has_resignation_letter ? htmlspecialchars(basename($filename), ENT_QUOTES, 'UTF-8') : 'Pilih atau seret file PDF ke sini' ?></a>
+                                                        <div id="fileMeta" class="file-sub-text"><?= $has_resignation_letter ? 'Klik nama file untuk preview PDF' : 'Maksimal ukuran file 20 MB' ?></div>
+                                                </div>
+                                                </div>
+                                                <button id="browseBtnText" type="button" class="browse-pill" <?= $is_submitted || $just_view || !$is_user ? 'disabled' : '' ?>><?= $has_resignation_letter ? 'Ganti File' : 'Pilih File' ?></button>
+                                        </div>
+                                </div>
+                        <?php endif; ?>
                         <div class="notes-field">
                                 <div class="notes-field-label">
                                         Additional Notes
@@ -90,14 +130,9 @@
                                 <?php endif; ?>
                         </div>
                 </form>
-                <div class="generated-rl">
-                        <button id="generate_rl" type="button" class="btn btn-warning" <?= $filename ? 'disabled' : '' ?>>Generate</button>
-                        
-                        <em id="generated_rl_pdf" class="icon ni ni-file-pdf show-file" style="display: <?= $filename ? 'inline-block' : 'none' ?>; font-size: 3.5rem; color: #da1b1b;"></em>
-                        
-                </div>
+
         </div>
-        
+
         <?php if ($reason): ?>
             
                 <div class="">

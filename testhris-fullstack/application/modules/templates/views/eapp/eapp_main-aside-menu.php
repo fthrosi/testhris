@@ -555,7 +555,7 @@
                 <span class="nk-ibx-label-text">Master Employee</span>
               </a>
             </li>
-<!--             <li <?#php echo ($this->uri->segment(2) == 'm') ? 'class="active"' : ''; ?>>
+        <!--             <li <?#php echo ($this->uri->segment(2) == 'm') ? 'class="active"' : ''; ?>>
               <a href="<?#= site_url('master/regional_pm'); ?>">
                 <span class="nk-ibx-label-dot dot dot-xl dot-label bg-info"></span>
                 <span class="nk-ibx-label-text">Master RPM</span>

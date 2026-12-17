@@ -1,9 +1,9 @@
 <?php
 
 defined('BASEPATH') or exit('No direct script access allowed');
-	require '/var/www/html/application/vendor/phpmailer/phpmailer/src/Exception.php';
-	require '/var/www/html/application/vendor/phpmailer/phpmailer/src/PHPMailer.php';
-	require '/var/www/html/application/vendor/phpmailer/phpmailer/src/SMTP.php';
+	require_once '/var/www/html/application/vendor/phpmailer/phpmailer/src/Exception.php';
+	require_once '/var/www/html/application/vendor/phpmailer/phpmailer/src/PHPMailer.php';
+	require_once '/var/www/html/application/vendor/phpmailer/phpmailer/src/SMTP.php';
 
 	// require $_SERVER['DOCUMENT_ROOT'] . '/hris_ibsw/application/vendor/phpmailer/phpmailer/src/Exception.php';
 	// require $_SERVER['DOCUMENT_ROOT'] . '/hris_ibsw/application/vendor/phpmailer/phpmailer/src/PHPMailer.php';
@@ -113,19 +113,20 @@ class Form extends Admin_Controller
 		$requestNumber = $this->createRequestNumber(strtoupper($formType), $table['header_table']);
 		switch ($formType) {
 			case 'EC':
-				$checkRequest = $this->form_model->checkRequestExist();
-				if(!empty($checkRequest)){
-					$response = array('status' => 2, 'message' => 'You have an existing EXIT CLEARANCE request.');
-					header('Content-type: application/json');
-					echo json_encode($response);
-					die;
-				}
+				$type = $this->input->get('type', TRUE);
+				$type_db = $type === 'Resign' ? 'RESIGN' : ($type === 'Termination' ? 'TERMINATION' : ($type === 'EndOfContract' ? 'END_OF_CONTRACT' : null));
+				// $checkRequest = $this->form_model->checkRequestExist($type_db);
+				// if(!empty($checkRequest)){
+				// 	$response = array('status' => 2, 'message' => 'You have an existing EXIT CLEARANCE request.');
+				// 	header('Content-type: application/json');
+				// 	echo json_encode($response);
+				// 	die;
+				// }
 				$dataEmployee = $this->m_global->get(array(
 					'complete_name',
 					'nik'
 				), 'hris_employee',  array('nik' => $this->emp_id));
-				$requestId = $this->form_model->initial_create($formType, $dataEmployee, $requestNumber, $table['header_table']);
-				
+				$requestId = $this->form_model->initial_create_EC($formType, $dataEmployee, $requestNumber, $type_db);
 				break;
 
 			/////////////////////////////////////////START Performance Appraisal 2024////////////////////////////////////////////
@@ -336,240 +337,6 @@ class Form extends Admin_Controller
 		$data['content'] = 'form/exit_clearance/layout_ec';
 		return $data;
 	}
-	public function generate_resignation_letter(){
-		
-		$req_id = $this->input->post('request_id');
-		$resign_date = $this->input->post('resignation_date');
-		$last_working_date = $this->input->post('last_working_date');
-		$notes = $this->input->post('notes');
-		$is_hr_approver = $this->input->post('is_hr_approver') === 'true' ? true : false;
-		// dumper($last_working_date);
-		if(!$is_hr_approver && (empty($req_id) || empty($resign_date) || empty($last_working_date))){
-			$message = "Request ID, Resignation Date, and Last Working Date are required.";
-			return $this->output
-				->set_content_type('application/json')
-				->set_status_header(400)
-				->set_output(json_encode(['error' => $message]));
-		}
-		
-		$employee_id = $this->m_global->find('form_request', 'id', $req_id)->row()->employee_id;
-		$employee = $this->form_model->get_data_employee($employee_id);
-		$golongan = decrypt($employee[0]->employee_group);
-		$words = preg_split('/\s+/', trim($golongan));
-		$gol = strtoupper(
-			substr($words[count($words) - 1], 0, 1)
-		);
-		
-		$notice_period = $this->m_global->find('exit_clearance_notice_periods', 'grade', $gol)->row()->month;
-		
-		if($is_hr_approver){
-			$last_date_input = trim($last_working_date);
-			$last_date_object = DateTime::createFromFormat('!d F Y', $last_date_input);
-			if(!$last_date_object || $last_date_object->format('d F Y') !== $last_date_input){
-				$message = "Last Working Date must use the format dd Month yyyy.";
-				return $this->output
-					->set_content_type('application/json')
-					->set_status_header(400)
-					->set_output(json_encode(['error' => $message]));
-			}
-			$last_date = $last_date_object->format('Y-m-d');
-			$resign = $this->m_global->find('exit_clearance_resignation_letters', 'id_form_request', $req_id)->row_array();
-			$resignation_date = !empty($resign['resignation_date']) ? full_indo_date($resign['resignation_date']) : '';
-			
-
-		}else{
-			$last_date = calculate_last_day($resign_date, $notice_period);
-			$date = strtotime($resign_date);
-			dumper($resign_date);
-			$resignation_date = date('d', $date)
-				. ' ' . $months[(int)date('n', $date)]
-				. ' ' . date('Y', $date);
-			
-		}
-		$join_date = decrypt($employee[0]->join_date);
-		$working_year = (new DateTime($join_date))->diff(new DateTime($last_date))->y;
-		if($working_year < 0){
-			$working_year = 0;
-		}
-		$working_month = (new DateTime($join_date))->diff(new DateTime($last_date))->m;
-		$complete_name = decrypt($employee[0]->complete_name);
-		$months = [
-			1 => 'Januari',
-			2 => 'Februari',
-			3 => 'Maret',
-			4 => 'April',
-			5 => 'Mei',
-			6 => 'Juni',
-			7 => 'Juli',
-			8 => 'Agustus',
-			9 => 'September',
-			10 => 'Oktober',
-			11 => 'November',
-			12 => 'Desember',
-		];
-
-		$now = strtotime(date('Y-m-d'));
-		$date_now = date('d', $now)
-			. ' ' . $months[(int)date('n', $now)]
-			. ' ' . date('Y', $now);
-		$data = [
-			'date' => $date_now,
-			'resignation_date' => $resignation_date,
-			'notice_period' => (int) $notice_period,
-			'complete_name' => $complete_name,
-			'position' => decrypt($employee[0]->position),
-			'nik' => $employee[0]->nik,
-			'division' => decrypt($employee[0]->division),
-			'working_year' => (int) $working_year,
-			'working_month' => (int) $working_month,
-			'division_head' => decrypt($employee[0]->divhead_name),
-		];
-		$html = $this->load->view(
-			'form/print_out/print_req_resignation_letters',
-			$data,
-			true
-		);
-		// Generate PDF with the project's autoloaded TCPDF wrapper.
-		$pdf = new Pdf(
-			PDF_PAGE_ORIENTATION,
-			PDF_UNIT,
-			PDF_PAGE_FORMAT,
-			true,
-			'UTF-8',
-			false
-		);
-
-		$pdf->setPrintHeader(false);
-		$pdf->setPrintFooter(false);
-
-		// Margin PDF
-		$pdf->SetMargins(0, 0, 0);
-		$pdf->SetHeaderMargin(0);
-		$pdf->SetFooterMargin(0);
-
-		$pdf->SetTopMargin(0);
-		$pdf->SetLeftMargin(0);
-		$pdf->SetRightMargin(0);
-
-		$pdf->SetCellPadding(0);
-		$pdf->SetCellMargins(0, 0, 0, 0);
-
-		$pdf->SetAutoPageBreak(false, 0);
-
-		$pdf->SetFont('times', '', 12);
-
-		$pdf->AddPage('P', 'A4');
-		/*
-		|--------------------------------------------------------------------------
-		| HEADER
-		|--------------------------------------------------------------------------
-		*/
-
-		// Ukuran A4 portrait = 210 x 297 mm
-		$headerHeight = 22;
-
-		// Warna background #245487
-		$pdf->SetFillColor(255, 255, 255);
-
-		// Background header full halaman
-		$pdf->Rect(
-			0,
-			0,
-			210,
-			$headerHeight,
-			'F'
-		);
-		/*
-		|--------------------------------------------------------------------------
-		| TITLE
-		|--------------------------------------------------------------------------
-		*/
-
-		$pdf->SetTextColor(0, 0, 0);
-
-		$pdf->SetFont(
-			'helvetica',
-			'B',
-			18
-		);
-
-		$pdf->SetXY(45, 15);
-
-		$pdf->Cell(
-			120,
-			16,
-			'SURAT PENGUNDURAN DIRI',
-			0,
-			0,
-			'C'
-		);
-		/*
-		|--------------------------------------------------------------------------
-		| BODY
-		|--------------------------------------------------------------------------
-		*/
-
-		// Reset warna text
-		$pdf->SetTextColor(0, 0, 0);
-
-		$pdf->SetFont(
-			'times',
-			'',
-			12
-		);
-
-		// Mulai body di bawah header
-		$pdf->writeHTMLCell(
-			160,                  // width
-			0,                    // height otomatis
-			25,                   // X = 25mm
-			$headerHeight + 8,    // Y
-			$html,
-			0,                    // border
-			1,                    // ln
-			false,                // fill
-			true,                 // reseth
-			'L'                   // align
-		);
-		$filename = 'Surat_Pengunduran_Diri_' . $employee[0]->nik . '.pdf';
-		$file_path = FCPATH . 'assets/documents/document_resignation/'.$employee[0]->nik.'/resignation_letter/';
-		if (!is_dir($file_path)) {
-			mkdir($file_path, 0777, true);
-		}
-		// Nama file
-		$filename = 'Surat_Pengunduran_Diri' . '.pdf';
-		$path = $file_path . $filename;
-		if(file_exists($path)){
-			unlink($path);
-		}
-		// Simpan PDF ke file, menggantikan file lama jika ada.
-		$pdf->Output($path, 'F');
-		if($is_hr_approver){
-			$dataUpdate = [
-				'last_date' => $last_date,
-				'file_path' => $filename,
-			];
-		}else{
-			$dataUpdate = [
-				'resignation_date' => date('Y-m-d', strtotime($resign_date)),
-				'last_date' => $last_date,
-				'last_date_user' => $last_date,
-				'file_path' => $filename,
-				'notes' => $notes,
-			];
-		}
-		$this->m_global->update('id_form_request',$req_id,'exit_clearance_resignation_letters', $dataUpdate);
-		$response = [
-			'status' => true,
-			'message' => 'Resignation letter generated successfully.',
-			'filename' => $filename,
-		];
-		$this->output
-			->set_content_type('application/json')
-			->set_status_header(200)
-			->set_output(json_encode($response));
-		
-	}
 	public function view_resignation_letter($employee_id, $filename)
 	{
 		$file_path = FCPATH . 'assets/documents/document_resignation/' . $employee_id . '/resignation_letter/' . $filename;
@@ -622,6 +389,7 @@ class Form extends Admin_Controller
 		$notes = $this->input->post('notes');
 		$resignation_letter = $this->m_global->find('exit_clearance_resignation_letters', 'id_form_request', $req_id)->row_array();
 		$encrypted_resign_id = encryptURL($resignation_letter['id']);
+		$filename = null;
 		if (empty($resignation_letter)) {
 			return $this->output
 				->set_content_type('application/json')
@@ -644,6 +412,114 @@ class Form extends Admin_Controller
 		
 		$employee_id = $this->m_global->find('form_request', 'id', $req_id)->row()->employee_id;
 		$employee = $this->form_model->get_data_employee($employee_id);
+		if ((string) $employee_id !== (string) $this->emp_nik) {
+			return $this->output
+				->set_content_type('application/json')
+				->set_status_header(403)
+				->set_output(json_encode([
+					'status' => false,
+					'message' => 'You are not allowed to submit this resignation request.',
+				]));
+		}
+
+		$employee_nik = (string) $employee_id;
+		if (!preg_match('/^[A-Za-z0-9_-]+$/', $employee_nik)) {
+			return $this->output
+				->set_content_type('application/json')
+				->set_status_header(400)
+				->set_output(json_encode([
+					'status' => false,
+					'message' => 'Invalid employee NIK for document storage.',
+				]));
+		}
+		if($resignation_letter['type'] === "RESIGN"){
+			$upload = isset($_FILES['resignation_letter']) ? $_FILES['resignation_letter'] : null;
+			$upload_error = isset($upload['error']) ? $upload['error'] : UPLOAD_ERR_NO_FILE;
+			$has_new_upload = $upload_error === UPLOAD_ERR_OK;
+			$uploaded_file_path = null;
+			$directory = FCPATH . 'assets/documents/document_resignation/' . $employee_nik . '/resignation_letter/';
+			if (!is_dir($directory) && !mkdir($directory, 0775, true) && !is_dir($directory)) {
+				return $this->output
+					->set_content_type('application/json')
+					->set_status_header(500)
+					->set_output(json_encode([
+						'status' => false,
+						'message' => 'Unable to create the resignation letter directory.',
+					]));
+			}
+
+			if (!$has_new_upload && $upload_error !== UPLOAD_ERR_NO_FILE) {
+				return $this->output
+					->set_content_type('application/json')
+					->set_status_header(400)
+					->set_output(json_encode([
+						'status' => false,
+						'message' => 'The resignation letter upload failed. Please try again.',
+					]));
+			}
+
+			if ($has_new_upload) {
+				$temporary_file = $upload['tmp_name'];
+				$file_handle = fopen($temporary_file, 'rb');
+				if ($file_handle === false) {
+					return $this->output
+						->set_content_type('application/json')
+						->set_status_header(400)
+						->set_output(json_encode([
+							'status' => false,
+							'message' => 'Unable to verify the uploaded PDF.',
+						]));
+				}
+				$pdf_signature = fread($file_handle, 5);
+				fclose($file_handle);
+				if ($pdf_signature !== '%PDF-') {
+					return $this->output
+						->set_content_type('application/json')
+						->set_status_header(400)
+						->set_output(json_encode([
+							'status' => false,
+							'message' => 'The uploaded file is not a valid PDF.',
+						]));
+				}
+
+				$filename = 'Resignation_Letter_' . $req_id . '_' . uniqid() . '.pdf';
+				$config = [
+					'upload_path' => $directory,
+					'allowed_types' => 'pdf',
+					'file_name' => $filename,
+					'overwrite' => false,
+					'max_size' => 20480,
+				];
+				$this->load->library('upload');
+				$this->upload->initialize($config, true);
+				if (!$this->upload->do_upload('resignation_letter')) {
+					return $this->output
+						->set_content_type('application/json')
+						->set_status_header(400)
+						->set_output(json_encode([
+							'status' => false,
+							'message' => trim(strip_tags($this->upload->display_errors())),
+						]));
+				}
+
+				$upload_data = $this->upload->data();
+				$filename = $upload_data['file_name'];
+				$uploaded_file_path = $upload_data['full_path'];
+			} else {
+				$filename = isset($resignation_letter['file_path']) ? basename($resignation_letter['file_path']) : '';
+				if ($filename === '' || !is_file($directory . $filename)) {
+					return $this->output
+						->set_content_type('application/json')
+						->set_status_header(400)
+						->set_output(json_encode([
+							'status' => false,
+							'message' => 'The saved resignation letter is missing. Please upload the PDF again.',
+						]));
+				}
+			}
+		}
+		
+
 		$golongan = decrypt($employee[0]->employee_group);
 		$words = preg_split('/\s+/', trim($golongan));
 		$gol = strtoupper(
@@ -654,14 +530,26 @@ class Form extends Admin_Controller
 		$approval_req = $this->m_global->find('exit_clearance_approval_request', 'id_form_request', $req_id)->row_array();
 		$update_data = [
 			'resignation_date' => date('Y-m-d', strtotime($resign_date)),
-			'last_date' => $last_date,
 			'last_date_user' => $last_date,
+			'file_path' => $filename,
 			'status' => 1,
 			'notes' => $notes,
 			'submitted_at' => date('Y-m-d H:i:s'),
 			'updated_at' => date('Y-m-d H:i:s'),
 		];
 		if ($this->m_global->update('id_form_request', $req_id, 'exit_clearance_resignation_letters', $update_data)) {
+			if($resignation_letter['type'] === "RESIGN"){
+				$old_filename = isset($resignation_letter['file_path'])
+				? basename($resignation_letter['file_path'])
+				: '';
+				if ($old_filename !== '' && $old_filename !== $filename) {
+					$old_file_path = $directory . $old_filename;
+					if (is_file($old_file_path) && !unlink($old_file_path)) {
+						log_message('error', 'Unable to remove the replaced resignation letter PDF: ' . $old_filename);
+					}
+				}
+			}
+			
 			$this->m_global->update('id', $req_id, 'form_request', ['is_status' => 1]);
 			// type RESIGNATION_LETTER, EXIT_CLEARANCE
 			$approval = array(
@@ -673,7 +561,7 @@ class Form extends Admin_Controller
 			
 			if(empty($approval_req)){
 				$approver_id = !empty($employee[0]->division_head) ? $employee[0]->division_head : $employe[0]->director;
-				$hr_support =  $this->m_global->find('exit_clearance_divisions', 'name', 'HR Support')->row_array();
+				$hr_support =  $this->m_global->find('exit_clearance_divisions', 'name', 'HR Division')->row_array();
 				$hr_app = $this->m_global->find('exit_clearance_division_pic', 'id_ec_division', $hr_support['id'])->row_array();
 				$step = [[
 					'id_approver' => decrypt($approver_id),
@@ -693,32 +581,9 @@ class Form extends Admin_Controller
 				$this->form_model->assignRoles(decrypt($approver_id), $role['id']);
 				$this->form_model->assignRoles($hr_app['id_employee'], $hr['id']);
 			}else{
-				$next_app = $this->m_global->getRow('*', 'exit_clearance_approval_steps', ['id_approval_req' => $approval_req['id'], 'status' => 2]);
+				$next_app = $this->form_model->get_next_app($approval_req['id'], [2,3]);
 				$this->form_model->updateStatusApproval($req_id);
 			}
-			$path = FCPATH . 'assets/documents/document_resignation/'.$employee_id.'/resignation_letter/qrcode.png';
-			if(file_exists($path)){
-				unlink($path);
-			}
-			$config['cacheable']    = true;
-			$config['cachedir']     = './assets/';
-			$config['errorlog']     = './assets/';
-			$config['imagedir']     = './assets/documents/document_resignation/'.$employee_id.'/resignation_letter/';
-			$config['imagelogo']    = './assets/images/IBS.png';
-			$config['quality']      = true;
-			$config['size']         = '1024';
-			$config['black']        = array(224, 255, 255);
-			$config['white']        = array(70, 130, 180);
-			$this->ciqrcode->initialize($config);
-			$image_name 			= 'qrcode.png';
-			$params['data'] 		= base_url() . 'form/Qrrl/info/' . $encrypted_resign_id;
-			$params['size'] 		= 10;
-			$params['savename'] 	= FCPATH . $config['imagedir'] . $image_name;
-			$params['logo'] 		= FCPATH . $config['imagelogo'];
-			$params['imagetmp'] 	= $config['imagedir'];
-			$this->ciqrcode->generate($params);
-			$this->generate_resignation_letter_pdf($resignation_letter['id_form_request']);
-
 			$email_data = $this->form_model->getDataRLEmail($resignation_letter['id'],true);
 			if(empty($approval_req)){
 				$approver_email = $this->m_global->find('v_hris_employee_updated', 'nik', $email_data['id_approver'])->row_array();
@@ -769,14 +634,19 @@ class Form extends Admin_Controller
 				->set_status_header(200)
 				->set_output(json_encode($response));
 		} else {
-			$response = [
-				'status' => false,
-				'message' => 'Failed to update resignation letter.',
-			];
-			return $this->output
-				->set_content_type('application/json')
-				->set_status_header(500)
-				->set_output(json_encode($response));
+			if($resignation_letter['type'] === "RESIGN"){
+				if ($uploaded_file_path !== null && is_file($uploaded_file_path)) {
+					unlink($uploaded_file_path);
+				}
+				$response = [
+					'status' => false,
+					'message' => 'Failed to update resignation letter.',
+				];
+				return $this->output
+					->set_content_type('application/json')
+					->set_status_header(500)
+					->set_output(json_encode($response));
+			}
 		}
 	}
 	public function getQuestion($code_type,$id)
@@ -1011,7 +881,7 @@ class Form extends Admin_Controller
 				# code...
 				break;
 		}
-		// dumper($data);
+		dumper($data['form']);
 		$this->templates->show('index', 'templates/eapp/eapp_main', $data);
 	}
 	public function saveSection()
@@ -4912,10 +4782,15 @@ class Form extends Admin_Controller
 		$data['count_mdcr_after_grouping_need_approved'] = count($this->inbox_model->getReqMDCRAfterGroupingNeedApproved());
 		$data['count_review'] = count($this->inbox_model->getReviewList());
 		$data['count_pa_mgmt'] = count($this->inbox_model->getPAList());
+		if($formType == 'TM'){
+			$data['check_ctab'] = $this->form_model->getCTAB_ztm($this->session->userdata('nik'));
+			$data['content'] = 'form/TM';
+		}else if($formType == 'EC'){
+			$data['content'] = 'form/exit_clearance/overview_ec';
+		}
 		$data['header'] = $this->inbox_model->getApprovalList();
 		$data['formType'] = $this->form_model->getFormType();
-		$data['check_ctab'] = $this->form_model->getCTAB_ztm($this->session->userdata('nik'));
-		$data['content'] = 'form/TM';
+		
 		$this->templates->show('index', 'templates/eapp/eapp_main', $data);
 	}
 	
@@ -7060,6 +6935,7 @@ class Form extends Admin_Controller
 				$question_map[$question_id]['jumlah'] = $a['jumlah'];
 			}
 		}
+
 		$data['form'] = [
 			'id_section' => $section['id'],
 			'name' => $section['name'],
@@ -7127,6 +7003,98 @@ class Form extends Admin_Controller
 		$data['my_nik'] = $this->emp_nik;
 		$data['content'] = 'form/exit_clearance/verivicator_view';
 		// dumper($data['form']);
+		if((int)$section['id'] === 7){
+			$form_type_ei = $this->m_global->find('exit_clearance_form_types', 'code', 'EI')->row_array();
+			$form_exit = $this->m_global->getRow('*', 'form_exit_clearance', [
+				'id_exit_clearance' => $data['header']['id'],
+				'id_form_type' => $form_type_ei['id'],
+			]);
+			$data['is_ei'] = true;
+			$question_form = $this->form_model->getQuestions(3);
+			$array_id_form = array_column($question_form, 'id');
+			$question_translations = $this->form_model->getQuestionTranslation($array_id_form);
+			
+			$option = $this->form_model->getOptions($array_id_form);
+			$option_id = array_column($option, 'id');
+			$option_translations = $this->form_model->getOptionTranslation($option_id);
+			$question_form_map = [];
+			if(!empty($form_exit)){
+				$answer_forms = $this->m_global->find('exit_clearance_answers', 'id_form', $form_exit['id'])->result_array();
+			}else{
+				$answer_forms = [];
+			}
+			
+			foreach ($question_form as $q) {
+				$q['option_form'] = [];
+				$q['children_form'] = [];
+				$question_form_map[$q['id']] = $q;
+			}
+			foreach ($question_translations as $qt) {
+				$question_id = $qt['id_question'];
+				if (isset($question_form_map[$question_id])) {
+					$question_form_map[$question_id]['translation'] = $qt['question'];
+				}
+			}
+			// dumper($question_form_map);
+			foreach ($option as $o) {
+				$option_map[$o['id']] = $o;
+				$option_map[$o['id']]['translation'] = '';
+			}
+			foreach ($option_translations as $ot) {
+				$option_id = $ot['id_option'];
+				if (isset($option_map[$option_id])) {
+					$option_map[$option_id]['translation'] = $ot['title'];
+				}
+			}
+			foreach ($option_map as $o) {
+				$question_id = $o['id_question'];
+				if (isset($question_form_map[$question_id])) {
+					$question_form_map[$question_id]['option_form'][] = $o;
+				}
+			}
+			// dumper($question_map);
+			foreach ($answer_forms as $a){
+				$question_id = $a['id_question'];
+				if (isset($question_form_map[$question_id])) {
+					$question_form_map[$question_id]['answer'] = $a['answer'];
+				}
+			}
+			$parent_form = [];
+			$children_form = [];
+			foreach ($question_form_map as $qi) {
+				$parent_id = $qi['id_parrent_question'] ?? null;
+				if ($parent_id === null || $parent_id === '') {
+					$parent_form[$qi['id']] = $qi;
+				} else {
+					$children_form[] = $qi;
+				}
+			}
+			foreach ($children_form as $child) {
+				$parent_id = $child['id_parrent_question'];
+				if (isset($parent_form[$parent_id])) {
+					$parent_form[$parent_id]['children_form'][] = $child;
+				} else {
+					$parent_form[$child['id']] = $child;
+				}
+			}
+			
+			uasort($parent_form, function ($a, $b) {
+				return (int) $a['sequence'] <=> (int) $b['sequence'];
+			});
+		
+			foreach ($parent_form as &$parent) {
+				if (!empty($parent['children_form'])) {
+					usort($parent['children_form'], function ($a, $b) {
+						return (int) $a['sequence'] <=> (int) $b['sequence'];
+					});
+				}
+			}
+			unset($parent);
+			foreach ($parent_form as $parent_question) {
+				$data['form_ei'][$parent_question['id']] = $parent_question;
+			}
+		}
+		//  dumper($data['form_ei']);
 		$this->templates->show('index', 'templates/eapp/eapp_main', $data);
 	}
 	public function view_approval_ec($id)
@@ -8175,7 +8143,7 @@ class Form extends Admin_Controller
 		$generate_ec_pdf = $this->generatePdfEc($ec_view, $ec_path, $data,'exit_clearance', 'exit_clearance.pdf');
 		return true;
 	}
-	public function getItemExitInterview($id_exit_clearance)
+	public function getItemExitInterview($id_exit_clearance, $filename = 'qr-code-requestor-ei.png', $nikApprover = null, $appr =[])
 	{
 		
 		$getNikRequestor = $this->form_model->getNikRequestorNik($id_exit_clearance);
@@ -8283,15 +8251,23 @@ class Form extends Admin_Controller
 		
 		//dumper($data['form']);
 		$encrypted_id = encryptURL($id_exit_clearance);
-		$path = 'assets/documents/document_resignation/'. $data['employee']['nik'].'/exit_clearance/qrcode/qr-code-requestor-ei.png';
-		$generate_qr_code = $this->generate_qr_code_ec($path, $encrypted_id, $data['employee'], 'qr-code-requestor-ei.png');
+		$path = 'assets/documents/document_resignation/'. $data['employee']['nik'].'/exit_clearance/qrcode/'.$filename;
+		$generate_qr_code = $this->generate_qr_code_ec($path, $encrypted_id, $data['employee'], $filename, $nikApprover);
 
-		$sign_path = FCPATH . $path;
-		if(file_exists($sign_path)) {
-			$data['employee']['sign_img'] = $sign_path;
+		$emp_path = FCPATH . 'assets/documents/document_resignation/'. $data['employee']['nik'].'/exit_clearance/qrcode/qr-code-requestor-ei.png';
+		if(file_exists($emp_path)) {
+			$data['employee']['sign_img'] = $emp_path;
 		} else {
 			$data['employee']['sign_img'] = null;
 		}
+		$data['approver'] = $appr ?? [];
+		$app_path = FCPATH . 'assets/documents/document_resignation/'. $data['employee']['nik'].'/exit_clearance/qrcode/qr-code-appr-ei.png';
+		if(file_exists($app_path)) {
+			$data['approver']['sign_img'] = $app_path;
+		} else {
+			$data['approver']['sign_img'] = null;
+		}
+
 		// dumper($data);
 		//generate pdf exit clearance
 		$ec_view = 'print_req_exit_interview';
@@ -8499,7 +8475,7 @@ class Form extends Admin_Controller
 		}
 		// make view output in browser
 		//  $pdf->Output($filename, 'I');
-		 $pdf->Output($path_out, 'F');
+		$pdf->Output($path_out, 'F');
 	}
 	public function reference_letter($id)
 	{
@@ -8525,5 +8501,38 @@ class Form extends Admin_Controller
 		readfile($file_path);
 		exit;
 	}
+	// public function initial_create_ec($formType)
+	// {
+
+	// 	$table = $this->m_global->getRow('header_table', 'form_type', array('code' => $formType));
+	// 	$requestNumber = $this->createRequestNumber(strtoupper($formType), $table['header_table']);
+		
+	// 	$type = $this->input->get('type', TRUE);
+	// 	$type_db = $type === 'Resign' ? 'RESIGN' : ($type === 'Termination' ? 'TERMINATION' : ($type === 'EndOfContract' ? 'END_OF_CONTRACT' : null));
+	// 	$checkRequest = $this->form_model->checkRequestExist($type_db);
+	// 	if(!empty($checkRequest)){
+	// 		$response = array('status' => 2, 'message' => 'You have an existing EXIT CLEARANCE request.');
+	// 		header('Content-type: application/json');
+	// 		echo json_encode($response);
+	// 		die;
+	// 	}
+	// 	$dataEmployee = $this->m_global->get(array(
+	// 		'complete_name',
+	// 		'nik'
+	// 	), 'hris_employee',  array('nik' => $this->emp_id));
+	// 	$requestId = $this->form_model->initial_create_EC($formType, $dataEmployee, $requestNumber, $type_db);
+		
+
+	// 	if ($requestId) {
+	// 		$this->logs('create', $formType, $requestId);
+			
+	// 	} else {
+	// 		$this->logs('system', $formType, $requestId, 'Initial Create', 'Something went wrong with request id.');
+			
+	// 	}
+
+	// 	header('Content-type: application/json');
+	// 	echo json_encode($response);
+	// }
 
 }

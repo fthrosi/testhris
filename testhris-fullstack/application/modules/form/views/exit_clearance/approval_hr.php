@@ -4,7 +4,7 @@
     $last_working_date_user = !empty($resignation_letter['last_date_user']) ? date('d F Y', strtotime($resignation_letter['last_date_user'])) : '';
     $notes = isset($resignation_letter['notes']) ? $resignation_letter['notes'] : '';
     $filename = isset($resignation_letter['file_path']) ? $resignation_letter['file_path'] : '';
-    $is_generated = !empty($filename);
+    $has_resignation_letter = !empty($filename);
     $have_note = !empty($have_note) ? true : false;
 ?>
 <div class="wrap-submit-rl">
@@ -13,6 +13,8 @@
     <input type="hidden" class="hidden" id="is_generated" value="<?= $is_generated ? '1' : '0' ?>">
     <input type="hidden" class="hidden" id="employee_id" value="<?= $form_request['employee_id'] ?>">
     <input type="hidden" class="hidden" id="have_note" value="<?= $have_note ? '1' : '0' ?>">
+    <input type="hidden" class="hidden" id="type" value="<?= $resignation_letter['type'] ?>">
+    <input type="hidden" class="hidden" id="has_resignation_letter" value="<?= $has_resignation_letter ? '1' : '0' ?>">
     <div class="title-section-resign">
         <div class="number-step-resign">
                 2
@@ -102,6 +104,31 @@
                             >
                     </div>
             </div>
+            <div class="custom-file-wrapper">
+                    <span class="custom-file-label-title">Upload Resignation Letter (PDF, max 20 MB)</span>
+
+                    <!-- Input asli disembunyikan, tetap pakai name="..." yang sama dengan backend CI3 -->
+                    <input type="file" name="resignation_letter" id="resignationFile" accept=".pdf,application/pdf" hidden onchange="updateFileUI(this)" <?= !$is_before_action ? 'disabled' : '' ?>>
+
+                    <div id="dropzoneArea" class="custom-dropzone <?= $has_resignation_letter ? 'has-file' : '' ?>">
+                            <div class="dropzone-info">
+                            <div class="pdf-badge">PDF</div>
+                            <div class="file-text-wrap">
+                                <a
+                                    id="fileTitle"
+                                    class="file-main-text"
+                                    <?= $has_resignation_letter ? 'href="' . base_url('form/view_resignation_letter/' . rawurlencode((string) $form_request['employee_id']) . '/' . rawurlencode(basename($filename))) . '" target="_blank" rel="noopener noreferrer"' : '' ?>
+                                ><?= $has_resignation_letter ? htmlspecialchars(basename($filename), ENT_QUOTES, 'UTF-8') : 'Pilih atau seret file PDF ke sini' ?></a>
+                                <div id="fileMeta" class="file-sub-text"><?= $has_resignation_letter ? 'Klik nama file untuk preview PDF' : 'Maksimal ukuran file 20 MB' ?></div>
+                            </div>
+                            </div>
+                            <?php
+                             if($resignation_letter['type'] !== "RESIGN"):
+                            ?>
+                            <button id="browseBtnText" type="button" class="browse-pill" <?= !$is_before_action ? 'disabled' : '' ?>><?= $has_resignation_letter ? 'Ganti File' : 'Pilih File' ?></button>
+                            <?php endif; ?>
+                    </div>
+            </div>
             <div class="notes-field">
                     <div class="notes-field-label">
                             Additional Notes User
@@ -125,12 +152,6 @@
                 <?php endif; ?>
             </div>
         </form>
-        <div class="generated-rl">
-            <button id="generate_rl_hr" type="button" class="btn btn-warning" <?= $filename ? 'disabled' : '' ?>>Generate</button>
-            
-            <em id="generated_rl_pdf_hr" class="icon ni ni-file-pdf show-file" style="display: <?= $filename ? 'inline-block' : 'none' ?>; font-size: 3.5rem; color: #da1b1b;"></em>
-                
-        </div>
     </div>
     
     <div class="">
