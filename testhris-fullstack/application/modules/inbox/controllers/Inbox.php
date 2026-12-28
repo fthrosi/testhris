@@ -223,88 +223,90 @@ class Inbox extends Admin_Controller
 		$appr = $this->m_global->getRow('*', 'exit_clearance_approval_request', ['id_form_request' => $form['id'], 'approval_type' => 'RESIGNATION_LETTER']);
 		$is_last_approver = $this->inbox_model->isLastApprover($appr['id'], $this->nik);
 		if($is_last_approver){
-			$upload = isset($_FILES['resignationFile']) ? $_FILES['resignationFile'] : null;
-			$upload_error = isset($upload['error']) ? $upload['error'] : UPLOAD_ERR_NO_FILE;
-			$has_new_upload = $upload_error === UPLOAD_ERR_OK;
-			$uploaded_file_path = null;
-			$directory = FCPATH . 'assets/documents/document_resignation/' . $form['employee_id'] . '/resignation_letter/';
-			if (!is_dir($directory) && !mkdir($directory, 0775, true) && !is_dir($directory)) {
-				return $this->output
-					->set_content_type('application/json')
-					->set_status_header(500)
-					->set_output(json_encode([
-						'status' => false,
-						'message' => 'Unable to create the resignation letter directory.',
-					]));
-			}
-
-			if (!$has_new_upload && $upload_error !== UPLOAD_ERR_NO_FILE) {
-				return $this->output
-					->set_content_type('application/json')
-					->set_status_header(400)
-					->set_output(json_encode([
-						'status' => false,
-						'message' => 'The resignation letter upload failed. Please try again.',
-					]));
-			}
-
-			if ($has_new_upload) {
-				$temporary_file = $upload['tmp_name'];
-				$file_handle = fopen($temporary_file, 'rb');
-				if ($file_handle === false) {
+			if($resignation_letters['type'] !== 'RESIGN'){
+				$upload = isset($_FILES['resignationFile']) ? $_FILES['resignationFile'] : null;
+				$upload_error = isset($upload['error']) ? $upload['error'] : UPLOAD_ERR_NO_FILE;
+				$has_new_upload = $upload_error === UPLOAD_ERR_OK;
+				$uploaded_file_path = null;
+				$directory = FCPATH . 'assets/documents/document_resignation/' . $form['employee_id'] . '/resignation_letter/';
+				if (!is_dir($directory) && !mkdir($directory, 0775, true) && !is_dir($directory)) {
 					return $this->output
 						->set_content_type('application/json')
-						->set_status_header(400)
+						->set_status_header(500)
 						->set_output(json_encode([
 							'status' => false,
-							'message' => 'Unable to verify the uploaded PDF.',
-						]));
-				}
-				$pdf_signature = fread($file_handle, 5);
-				fclose($file_handle);
-				if ($pdf_signature !== '%PDF-') {
-					return $this->output
-						->set_content_type('application/json')
-						->set_status_header(400)
-						->set_output(json_encode([
-							'status' => false,
-							'message' => 'The uploaded file is not a valid PDF.',
+							'message' => 'Unable to create the resignation letter directory.',
 						]));
 				}
 
-				$filename = 'Resignation_Letter_' . $req_id . '_' . uniqid() . '.pdf';
-				$config = [
-					'upload_path' => $directory,
-					'allowed_types' => 'pdf',
-					'file_name' => $filename,
-					'overwrite' => false,
-					'max_size' => 20480,
-				];
-				$this->load->library('upload');
-				$this->upload->initialize($config, true);
-				if (!$this->upload->do_upload('resignationFile')) {
+				if (!$has_new_upload && $upload_error !== UPLOAD_ERR_NO_FILE) {
 					return $this->output
 						->set_content_type('application/json')
 						->set_status_header(400)
 						->set_output(json_encode([
 							'status' => false,
-							'message' => trim(strip_tags($this->upload->display_errors())),
+							'message' => 'The resignation letter upload failed. Please try again.',
 						]));
 				}
 
-				$upload_data = $this->upload->data();
-				$filename = $upload_data['file_name'];
-				$uploaded_file_path = $upload_data['full_path'];
-			} else {
-				$filename = isset($resignation_letter['file_path']) ? basename($resignation_letter['file_path']) : '';
-				if ($filename === '' || !is_file($directory . $filename)) {
-					return $this->output
-						->set_content_type('application/json')
-						->set_status_header(400)
-						->set_output(json_encode([
-							'status' => false,
-							'message' => 'The saved resignation letter is missing. Please upload the PDF again.',
-						]));
+				if ($has_new_upload) {
+					$temporary_file = $upload['tmp_name'];
+					$file_handle = fopen($temporary_file, 'rb');
+					if ($file_handle === false) {
+						return $this->output
+							->set_content_type('application/json')
+							->set_status_header(400)
+							->set_output(json_encode([
+								'status' => false,
+								'message' => 'Unable to verify the uploaded PDF.',
+							]));
+					}
+					$pdf_signature = fread($file_handle, 5);
+					fclose($file_handle);
+					if ($pdf_signature !== '%PDF-') {
+						return $this->output
+							->set_content_type('application/json')
+							->set_status_header(400)
+							->set_output(json_encode([
+								'status' => false,
+								'message' => 'The uploaded file is not a valid PDF.',
+							]));
+					}
+
+					$filename = 'Resignation_Letter_' . $req_id . '_' . uniqid() . '.pdf';
+					$config = [
+						'upload_path' => $directory,
+						'allowed_types' => 'pdf',
+						'file_name' => $filename,
+						'overwrite' => false,
+						'max_size' => 20480,
+					];
+					$this->load->library('upload');
+					$this->upload->initialize($config, true);
+					if (!$this->upload->do_upload('resignationFile')) {
+						return $this->output
+							->set_content_type('application/json')
+							->set_status_header(400)
+							->set_output(json_encode([
+								'status' => false,
+								'message' => trim(strip_tags($this->upload->display_errors())),
+							]));
+					}
+
+					$upload_data = $this->upload->data();
+					$filename = $upload_data['file_name'];
+					$uploaded_file_path = $upload_data['full_path'];
+				} else {
+					$filename = isset($resignation_letter['file_path']) ? basename($resignation_letter['file_path']) : '';
+					if ($filename === '' || !is_file($directory . $filename)) {
+						return $this->output
+							->set_content_type('application/json')
+							->set_status_header(400)
+							->set_output(json_encode([
+								'status' => false,
+								'message' => 'The saved resignation letter is missing. Please upload the PDF again.',
+							]));
+					}
 				}
 			}
 			$data_update = [
@@ -575,6 +577,8 @@ class Inbox extends Admin_Controller
 				$data['last_approved'] = $app['status'] === 1 ? true : false;
 			}
 		}
+		$data['last_status'] = $this->inbox_model->checkLastStatus($appr['id']);
+		// dumper($data['last_status']);
 		$data['roles'] = $this->roles;
 		$data['resignation_letter'] = $this->m_global->find('exit_clearance_resignation_letters', 'id_form_request', $id)->row_array();
 		$status_resign = $data['resignation_letter']['status'];

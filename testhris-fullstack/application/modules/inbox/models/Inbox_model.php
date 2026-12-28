@@ -2829,4 +2829,12 @@ class Inbox_model extends CI_Model {
 		$this->db->where('s.id_approver', $nik);
 		return $this->db->get()->row_array();
 	}
+	public function checkLastStatus($id_approval_req){
+		$this->db->select('status')
+		->from('exit_clearance_approval_steps')
+			->where('id_approval_req', $id_approval_req)
+			->order_by('sequence', 'DESC')
+			->limit(1);
+		return $this->db->get()->row_array();
+	}
 }

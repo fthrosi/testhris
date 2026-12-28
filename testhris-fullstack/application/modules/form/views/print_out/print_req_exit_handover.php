@@ -101,12 +101,12 @@
         ?>
                 <tr>
                     <td width="4%" align="center"><?= $no++ ?></td>
-                    <td width="23%"><?= htmlspecialchars($p['notes'] ?? '') ?></td>
-                    <td width="20%"><?= htmlspecialchars($p['nama_alat'] ?? '') ?></td>
-                    <td width="8%" align="center"><?= htmlspecialchars($p['jumlah_alat'] ?? '') ?></td>
+                    <td width="23%"><?= htmlspecialchars($p['description'] ?? '') ?></td>
+                    <td width="20%"><?= htmlspecialchars($p['item_name'] ?? '') ?></td>
+                    <td width="8%" align="center"><?= htmlspecialchars($p['quantity'] ?? '') ?></td>
                     <td width="13%" align="center"><?= htmlspecialchars($status) ?></td>
-                    <td width="13%" align="center"><?= htmlspecialchars($p['name'] ?? '') ?></td>
-                    <td width="19%"><?= htmlspecialchars($p['email'] ?? '') ?></td>
+                    <td width="13%" align="center"><?= htmlspecialchars($p['pic_name'] ?? '') ?></td>
+                    <td width="19%"><?= htmlspecialchars($p['pic_email'] ?? '') ?></td>
                 </tr>
         <?php 
             endfor; 

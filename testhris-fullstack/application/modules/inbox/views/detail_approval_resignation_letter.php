@@ -88,7 +88,7 @@
         <input type="hidden" id="can_approve" value="<?= $can_approve ?>">
         <button id="approve_back" type="reset" class="btn btn-warning">Back</button>
         <?php if ($can_approve && (int)$resignation_letter['status'] !== 0): ?>
-            <?php if (!$last_approved): ?>
+            <?php if ((int)$last_status['status'] !== 1): ?>
                 <button id="revise_btn" type="button" class="btn btn-danger">Revise</button>
             <?php endif; ?>
             <?php if (!$just_view): ?>

@@ -6152,7 +6152,7 @@ class Form_model extends CI_Model {
 		$this->db->order_by('nik', 'ASC');
 		return $this->db->get()->result_array();
 	}
-	public function saveDataSection($data = [], $answers = [],$pic = [] , $handover = [], $note = [],$id_data = null, $typeForm = null, $handover_form = [], $pic_delete = [], $id_ec = null)
+	public function saveDataSection($data = [], $answers = [],$pic = [] , $note = [],$id_data = null, $typeForm = null, $handover_form = [], $pic_delete = [], $id_ec = null)
 	{
 		$id_exit_form = $id_data;
 		$this->db->trans_begin();
@@ -6181,7 +6181,6 @@ class Form_model extends CI_Model {
 		$save_section = $this->db->get_where('exit_clearance_form_sections', ['id_exit_form' => $data['id_exit_form'], 'id_section' => $data['id_section']])->row_array();
 		
 		if(empty($save_section)){
-			
 			if($typeForm === 'Exit Interview'){
 				$this->db->where('id_form', $id_exit_form);
 				$this->db->delete('exit_clearance_answers');
@@ -6197,17 +6196,15 @@ class Form_model extends CI_Model {
 					return false;
 				}
 			}
-			if(!empty($handover)){
-				$this->db->insert('exit_clearance_handovers', $handover);
+			if(!empty($pic)){
+				$this->db->insert('form_exit_clearance', $handover_form);
+				$id_form_handover = $this->db->insert_id();
 				if($this->db->trans_status() === FALSE) {
 					$this->db->trans_rollback();
 					return false;
 				}
-				$id_handover = $this->db->insert_id();
-			}
-			if(!empty($pic)){
 				foreach ($pic as $key => &$value) {
-					$value['id_handover'] = $id_handover;
+					$value['id_form'] = $id_form_handover;
 				}
 				$this->db->insert_batch('exit_clearance_pic_handovers', $pic);
 				if($this->db->trans_status() === FALSE) {
@@ -6259,50 +6256,42 @@ class Form_model extends CI_Model {
 				}
 			}
 			if(intval($section['id']) === 1){
-				$hand = $this->db->get_where('exit_clearance_handovers', ['id_form' => $data['id_exit_form']])->row_array();
-				if(!empty($hand) && !empty($pic_delete)){
+
+				if(!empty($pic_delete)){
 					$this->db->where_in('id', $pic_delete);
 					$this->db->delete('exit_clearance_pic_handovers');
 					if($this->db->trans_status() === FALSE) {
 						$this->db->trans_rollback();
 						return false;
 					}
-				}
-				if(!empty($handover) && !empty($hand)){
-					$answers_parent = $this->db->get_where('exit_clearance_answers', ['id_form' => $data['id_exit_form'], 'id_question' => 1])->row_array();
-					// $this->db->insert('exit_clearance_handovers', $handover);
-					if(!empty($answers_parent)){
-						$id_handover = $hand['id'];
-						foreach ($pic as $key => &$value) {
-							$value['id_handover'] = $id_handover;
-						}
-						$last_query = $this->db->last_query();
-						if(!empty($pic)){
-							$this->db->insert_batch('exit_clearance_pic_handovers', $pic);
-						}
-						$h_form = $this->db->get_where('form_exit_clearance', ['id_exit_clearance' => $handover_form['id_exit_clearance'], 'id_form_type' => $handover_form['id_form_type']])->row_array();
-						if(empty($h_form)){
-							$this->db->insert('form_exit_clearance', $handover_form);
-						}
-					}
+					$this->db->where_in('id_pic', $pic_delete);
+					$this->db->delete('exit_clearance_handovers');
 					if($this->db->trans_status() === FALSE) {
 						$this->db->trans_rollback();
 						return false;
 					}
 				}
-				if(!empty($handover) && empty($hand)){
-					$answers_parent = $this->db->get_where('exit_clearance_answers', ['id_form' => $data['id_exit_form'], 'id_question' => 1])->row_array();
-					$this->db->insert('exit_clearance_handovers', $handover);
-					if(!empty($answers_parent)){
-						$id_handover = $this->db->insert_id();
+				if(!empty($pic)){
+					$handover = $this->db->get_where('form_exit_clearance', ['id_exit_clearance' => $handover_form['id_exit_clearance'], 'id_form_type' => $handover_form['id_form_type']])->row_array();
+					if(empty($handover)){
+						$this->db->insert('form_exit_clearance', $handover_form);
+						$id_form_handover = $this->db->insert_id();
+						if($this->db->trans_status() === FALSE) {
+							$this->db->trans_rollback();
+							return false;
+						}
 						foreach ($pic as $key => &$value) {
-							$value['id_handover'] = $id_handover;
+							$value['id_form'] = $id_form_handover;
 						}
+					}else{
+						$id_form_handover = $handover['id'];
+						foreach ($pic as $key => &$value) {
+							$value['id_form'] = $id_form_handover;
+						}
+					}
+					$answers_parent = $this->db->get_where('exit_clearance_answers', ['id_form' => $data['id_exit_form'], 'id_question' => 1])->row_array();
+					if(!empty($answers_parent)){
 						$this->db->insert_batch('exit_clearance_pic_handovers', $pic);
-						$h_form = $this->db->get_where('form_exit_clearance', ['id_exit_clearance' => $handover_form['id_exit_clearance'], 'id_form_type' => $handover_form['id_form_type']])->row_array();
-						if(empty($h_form)){
-							$this->db->insert('form_exit_clearance', $handover_form);
-						}
 					}
 					if($this->db->trans_status() === FALSE) {
 						$this->db->trans_rollback();
@@ -6311,24 +6300,7 @@ class Form_model extends CI_Model {
 				}
 			}
 			$this->db->update('exit_clearance_form_sections', ['is_saved' => 1, 'updated_at' => date('Y-m-d H:i:s')], ['id_exit_form' => $data['id_exit_form'], 'id_section' => $data['id_section']]);
-			// if((int)$save_section['is_saved'] === 2){
-			// 	$app_req = $this->db->select('r.id')->from('exit_clearance_approval_request r')
-			// 		->join('exit_clearance e', 'r.id_form_request = e.id_form_request', 'inner')
-			// 		->join('form_exit_clearance f', 'e.id = f.id_exit_clearance', 'inner')
-			// 		->join('exit_clearance_form_sections s', 'f.id = s.id_exit_form', 'inner')
-			// 		->where('s.id', $save_section['id'])
-			// 		->where('r.approval_type', 'EXIT_CLEARANCE')
-			// 		->get()->row_array();
-				
-			// 	$this->db->where('id_approval_req', $app_req['id']);
-			// 	$this->db->where('unit_code', $save_section['id_section']);
-			// 	$this->db->where('status', 2);
-			// 	$this->db->update('exit_clearance_approval_steps', ['status' => 0, 'updated_at' => date('Y-m-d H:i:s')]);
-			// 	if($this->db->trans_status() === FALSE) {
-			// 		$this->db->trans_rollback();
-			// 		return false;
-			// 	}
-			// }
+			
 		}
 		if($id_exit_form !== null && $typeForm !== 'Exit Interview'){
 			$this->db->where('id', $id_exit_form);
@@ -6516,7 +6488,7 @@ class Form_model extends CI_Model {
 		
 		$this->db->select('*');
 		$this->db->from('exit_clearance_pic_handovers');
-		$this->db->where('id_handover', $id);
+		$this->db->where('id_form', $id);
 		$this->db->where('status !=', 3);
 		if ((int)$status === 1) {
 			$this->db->where('status !=', 0);
@@ -6525,40 +6497,42 @@ class Form_model extends CI_Model {
 		}
 		return $this->db->get()->result_array();
 	}
-	public function savePicHandover($type, $data)
+	public function savePicHandover($type, $data, $data_pic = [])
 	{
 		$this->db->trans_begin();
 		if($type === 'employee'){
-			$id_pic = $data['id'];
-			$this->db->where('id', $data['id']);
+			$id_pic = $data['id_pic'];
+			$this->db->where('id', $id_pic);
 			$this->db->update('exit_clearance_pic_handovers', [
-				'notes' => $data['description'],
-				'nama_alat' => $data['tool_name'],
-				'jumlah_alat' => $data['quantity'],
-				'status' => $data['status'],
+				'status' => 1,
 				'updated_at' => date('Y-m-d H:i:s')
 				]);
+			$this->db->insert('exit_clearance_handovers', $data);
+			$id_handover = $this->db->insert_id();
 			if($this->db->trans_status() === FALSE) {
 				$this->db->trans_rollback();
 				return false;
 			}
 		}else{
-			$this->db->insert('exit_clearance_pic_handovers', $data);
+			$this->db->insert('exit_clearance_pic_handovers', $data_pic);
+			$id_pic = $this->db->insert_id();
+			$data['id_pic'] = $id_pic;
+			$this->db->insert('exit_clearance_handovers', $data);
 			if($this->db->trans_status() === FALSE) {
 				$this->db->trans_rollback();
 				return false;
 			}
-			$id_pic = $this->db->insert_id();
+			$id_handover = $this->db->insert_id();
 		}
 		$this->db->trans_commit();
-		return $id_pic;
+		return $id_handover;
 	}
 	public function updatePicHandoverFile($id_pic, $file_path)
 	{
 		$this->db->where('id', $id_pic);
-		return $this->db->update('exit_clearance_pic_handovers', ['file_path' => $file_path]);
+		return $this->db->update('exit_clearance_handovers', ['file_path' => $file_path]);
 	}
-	public function deletePicHandover($id)
+	public function deletePicHandover($id,$id_handover)
 	{
 		$this->db->trans_begin();
 		$this->db->select('*');
@@ -6568,13 +6542,22 @@ class Form_model extends CI_Model {
 		if(!$pic){
 			return false;
 		}
-		if($pic['nik'] && $pic['id_employee']){
-			$this->db->where('id', $id);
-			$this->db->update('exit_clearance_pic_handovers', ['status' => 0]);
-			if($this->db->trans_status() === FALSE) {
-				$this->db->trans_rollback();
-				return false;
+		
+		if($pic['nik']){
+			// hitung jumlah handover yang sudah di assign ke pic
+			$this->db->select('*');
+			$this->db->from('exit_clearance_handovers');
+			$this->db->where('id_pic', $pic['id']);
+			$hand = $this->db->count_all_results();
+			if((int)$hand === 1){
+				$this->db->where('id', $id);
+				$this->db->update('exit_clearance_pic_handovers', ['status' => 0]);
+				if($this->db->trans_status() === FALSE) {
+					$this->db->trans_rollback();
+					return false;
+				}
 			}
+			
 		}else{
 			$this->db->where('id', $id);
 			$this->db->delete('exit_clearance_pic_handovers');
@@ -6583,6 +6566,9 @@ class Form_model extends CI_Model {
 				return false;
 			}
 		}
+		$this->db->where('id_pic',$pic['id']);
+		$this->db->where('id', $id_handover);
+		$this->db->delete('exit_clearance_handovers');
 		$this->db->trans_commit();
 		return true;
 	}
@@ -6667,7 +6653,7 @@ class Form_model extends CI_Model {
 			->where('f.id', $data['id_form_request'])
 			->get()
 			->row_array();
-		$this->db->where('code', 'EC');
+		$this->db->where('code', 'EH');
 		$form_type = $this->db->get('exit_clearance_form_types')->row_array();
 		if(!$form_type){
 			return false;
@@ -6679,13 +6665,8 @@ class Form_model extends CI_Model {
 			return false;
 		}
 		$this->db->where('id_form', $form['id']);
-		$handover = $this->db->get('exit_clearance_handovers')->row_array();
-		if(!$handover){
-			return false;
-		}
-		$this->db->where('id_handover', $handover['id']);
 		$this->db->where('status !=', 0);
-		$pic = $this->db->get_where('exit_clearance_pic_handovers', ['nik !=' => null, 'nik !=' => ''])->result_array();
+		$pic = $this->db->get_where('exit_clearance_pic_handovers',['nik !=' => null, 'nik !=' => ''])->result_array();
 		if(!$pic){
 			return false;
 		}
@@ -6792,7 +6773,7 @@ class Form_model extends CI_Model {
 		foreach($pic as $value){
 			$data_approval_steps[] = [
 				'id_approval_req' => $id_approval_request,
-				'id_approver' => $value['id_employee'],
+				'id_approver' => $value['nik'],
 				'unit_code' => $esf_map['Internal Department']['id'],
 				'sequence' => 1,
 				'status' => 0,
@@ -7001,14 +6982,19 @@ class Form_model extends CI_Model {
 				return false;
 			}
 		}
-		$hand = $this->db->get_where('exit_clearance_handovers', ['id_form' => $data['id_exit_form']])->row_array();
-		if(!empty($hand) && !empty($pic_delete)){
+		if(!empty($pic_delete)){
 			$nik_pic = $this->db->select('nik')
 			->from('exit_clearance_pic_handovers')
 			->where_in('id', $pic_delete)
 			->get()->result_array();
 			$this->db->where_in('id', $pic_delete);
 			$this->db->delete('exit_clearance_pic_handovers');
+			if($this->db->trans_status() === FALSE) {
+				$this->db->trans_rollback();
+				return false;
+			}
+			$this->db->where_in('id_pic', $pic_delete);
+			$this->db->delete('exit_clearance_handovers');
 			if($this->db->trans_status() === FALSE) {
 				$this->db->trans_rollback();
 				return false;
@@ -7034,21 +7020,15 @@ class Form_model extends CI_Model {
 			}
 
 		}
-		if(!empty($hand)){
-			$answers_parent = $this->db->get_where('exit_clearance_answers', ['id_form' => $data['id_exit_form'], 'id_question' => 1])->row_array();
-			if(!empty($answers_parent)){
-				$id_handover = $hand['id'];
-				foreach ($pic as $key => &$value) {
-					$value['id_handover'] = $id_handover;
-				}
-				if(!empty($pic)){
-					$this->db->insert_batch('exit_clearance_pic_handovers', $pic);
-				}
+		$answers_parent = $this->db->get_where('exit_clearance_answers', ['id_form' => $data['id_exit_form'], 'id_question' => 1])->row_array();
+		if(!empty($answers_parent)){
+			if(!empty($pic)){
+				$this->db->insert_batch('exit_clearance_pic_handovers', $pic);
 			}
-			if($this->db->trans_status() === FALSE) {
-				$this->db->trans_rollback();
-				return false;
-			}
+		}
+		if($this->db->trans_status() === FALSE) {
+			$this->db->trans_rollback();
+			return false;
 		}
 		$this->db->update('exit_clearance_form_sections', ['is_saved' => 1, 'updated_at' => date('Y-m-d H:i:s')], ['id_exit_form' => $data['id_exit_form'], 'id_section' => $data['id_section']]);
 		$this->db->trans_commit();
@@ -7348,6 +7328,25 @@ class Form_model extends CI_Model {
 		}
 		
 		return $requestId;
+	}
+	public function getHandovers($id_pic){
+		$this->db->select('h.*, p.name as pic_name, p.id as pic_id, p.email as pic_email, p.nik as pic_nik')
+		->from('exit_clearance_handovers h')
+		->join('exit_clearance_pic_handovers p', 'h.id_pic = p.id', 'left')
+		->where_in('h.id_pic', $id_pic);
+		return $this->db->get()->result_array();
+	}
+	public function updatePicHandover($id_handover, $data)
+	{
+		$this->db->where('id', $id_handover);
+		return $this->db->update('exit_clearance_handovers', $data);
+	}
+	public function getAllHandovers($id_form_handover){
+		$this->db->select('h.*, p.name as pic_name, p.id as pic_id, p.email as pic_email, p.nik as pic_nik')
+		->from('exit_clearance_handovers h')
+		->join('exit_clearance_pic_handovers p', 'h.id_pic = p.id', 'left')
+		->where('p.id_form', $id_form_handover);
+		return $this->db->get()->result_array();
 	}
 
 }

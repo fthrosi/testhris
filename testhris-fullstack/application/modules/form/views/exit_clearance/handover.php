@@ -12,7 +12,7 @@
 ?>
 <input type="hidden" id="select_length" value="<?= $select_length ?>">
 <input type="hidden" id="id_form_request" value="<?= $id ?? ''; ?>">
-<input type="hidden" id="id_handover" value="<?= $handover['id'] ?? ''; ?>">
+<input type="hidden" id="id_handover" value="<?= $form_handover['id'] ?? ''; ?>">
 <input type="hidden" id="pic_length" value="<?= $pic_length ?>">
 <input type="hidden" id="ec_status" value="<?= $ec_status ?? ''; ?>">
 
@@ -73,10 +73,10 @@
                 </thead>
 
                 <tbody>
-                    <?php if (!empty($pic)): ?>
+                    <?php if (!empty($handover)): ?>
                         <?php $no = 1; ?>
 
-                        <?php foreach ($pic as $row): ?>
+                        <?php foreach ($handover as $row): ?>
                             <?php
                                 $documentUrl = !empty($row['file_path'])
                                     ? base_url('assets/documents/document_resignation/' . rawurlencode((string)($employee['nik'] ?? '')) . '/exit_clearance/exit_handover/' . rawurlencode(basename($row['file_path'])))
@@ -88,15 +88,15 @@
                                 </td>
 
                                 <td>
-                                    <?= htmlspecialchars($row['notes']) ?>
+                                    <?= htmlspecialchars($row['description']) ?>
                                 </td>
 
                                 <td>
-                                    <?= htmlspecialchars($row['nama_alat']) ?>
+                                    <?= htmlspecialchars($row['item_name']) ?>
                                 </td>
 
                                 <td class="text-center">
-                                    <?= $row['jumlah_alat'] ?>
+                                    <?= $row['quantity'] ?>
                                 </td>
 
                                 <td class="text-center">
@@ -104,11 +104,11 @@
                                 </td>
 
                                 <td>
-                                    <?= htmlspecialchars(strtoupper($row['name'])) ?>
+                                    <?= htmlspecialchars(strtoupper($row['pic_name'])) ?>
                                 </td>
 
                                 <td>
-                                    <?= htmlspecialchars(strtoupper($row['email'])) ?>
+                                    <?= htmlspecialchars(strtoupper($row['pic_email'])) ?>
                                 </td>
 
                                 <td class="text-center">
@@ -116,14 +116,16 @@
                                         type="button"
                                         class="btn btn-sm btn-outline-primary btn-edit-handover"
                                         data-id="<?= $row['id'] ?>"
-                                        data-notes ="<?= htmlspecialchars($row['notes']) ?>"
-                                        data-tool-name ="<?= htmlspecialchars($row['nama_alat']) ?>"
-                                        data-quantity ="<?= $row['jumlah_alat'] ?>"
+                                        data-id-pic="<?= $row['pic_id'] ?>"
+                                        data-notes ="<?= htmlspecialchars($row['description']) ?>"
+                                        data-tool-name ="<?= htmlspecialchars($row['item_name']) ?>"
+                                        data-quantity ="<?= $row['quantity'] ?>"
                                         data-status ="<?= $row['status'] ?>"
-                                        data-name ="<?= htmlspecialchars($row['name']) ?>"
-                                        data-email ="<?= htmlspecialchars($row['email']) ?>"
+                                        data-name ="<?= htmlspecialchars($row['pic_name']) ?>"
+                                        data-email ="<?= htmlspecialchars($row['pic_email']) ?>"
                                         data-file-path="<?= htmlspecialchars($row['file_path'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
                                         data-document-url="<?= htmlspecialchars($documentUrl, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-pic-type="<?= $row['type'] ?>"
                                         style="display:inline-flex; align-items:center; justify-content:center; gap:0.25rem;"
                                         <?= $canEdit ? '' : 'disabled' ?>
                                         >
@@ -134,6 +136,7 @@
                                         type="button"
                                         class="btn btn-sm btn-outline-danger btn-delete-handover"
                                         data-id="<?= $row['id'] ?>"
+                                        data-id-pic="<?= $row['pic_id'] ?>"
                                         style="display:inline-flex; align-items:center; justify-content:center; gap:0.25rem;"
                                         <?= $canEdit ? '' : 'disabled' ?>
                                         >
@@ -198,17 +201,23 @@
                         type="hidden"
                         name="parent_handover_id"
                         id="parent_handover_id"
-                        value="<?= htmlspecialchars((string)($handover['id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
                     >
-
+                    <input
+                        type="hidden"
+                        name="data_edit_type"
+                        id="data_edit_type"
+                    >
+                    <input
+                        type="hidden"
+                        name="pic_id"
+                        id="pic_id"
+                    >
                     <!-- Tools -->
                     <div class="form-group">
-
                         <div class="input-group">
                             <label for="toolName">
                                 Tools Name
                             </label>
-
                             <input
                                 id="toolName"
                                 type="text"
@@ -222,7 +231,6 @@
                             <label for="quantity">
                                 Tools Quantity
                             </label>
-
                             <input
                                 id="quantity"
                                 type="number"
@@ -234,13 +242,11 @@
                                 required
                             >
                         </div>
-
                     </div>
 
 
                     <!-- PIC Type -->
                     <div id="pic-type-section" class="form-group">
-
                         <label style="margin:0;">
                             PIC Type
                         </label>
@@ -316,7 +322,7 @@
                                                 data-name="<?= htmlspecialchars($p['name']) ?>"
                                                 data-email="<?= htmlspecialchars($p['email']) ?>"
                                             >
-                                                <?= htmlspecialchars($p['name']) ?> (<?= htmlspecialchars($p['id_employee']) ?>)
+                                                <?= htmlspecialchars($p['name']) ?> (<?= htmlspecialchars($p['nik']) ?>)
                                             </option>
 
                                         <?php endforeach; ?>

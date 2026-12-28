@@ -90,16 +90,43 @@
     <tbody>
         <?php 
         $no = 1;
-        foreach ($form as $sec_id => $sec): 
+        foreach ($form as $sec_id => $sec):
+             
             if (empty($sec['questions'])) continue;
 
             $rowspan = count($sec['questions']);
             $first_row = true;
 
-            $first_q = $sec['questions'][0] ?? [];
-            $sec_tanggal = !empty($first_q['tanggal_clearance']) ? date('d-m-Y', strtotime($first_q['tanggal_clearance'])) : '';
-            $sec_receiver = $first_q['receiver_name'] ?? '';
-            $sec_status = $first_q['receiver_status'] ?? $first_q['status'] ?? '';
+            $clearance_groups = [];
+            $question_group_indices = [];
+            if ((int)$sec_id !== 1) {
+                foreach ($sec['questions'] as $question_index => $question) {
+                    $tanggal = !empty($question['tanggal_clearance']) ? date('d-m-Y', strtotime($question['tanggal_clearance'])) : '';
+                    $receiver = $question['receiver_name'] ?? '';
+                    $status = $question['receiver_status'] ?? $question['status'] ?? '';
+                    $last_group_index = count($clearance_groups) - 1;
+
+                    if (
+                        $last_group_index < 0
+                        || $clearance_groups[$last_group_index]['tanggal'] !== $tanggal
+                        || $clearance_groups[$last_group_index]['receiver'] !== $receiver
+                        || $clearance_groups[$last_group_index]['status'] !== $status
+                    ) {
+                        $clearance_groups[] = [
+                            'start_index' => $question_index,
+                            'rowspan' => 0,
+                            'tanggal' => $tanggal,
+                            'receiver' => $receiver,
+                            'status' => $status,
+                        ];
+                        $last_group_index++;
+                    }
+
+                    $clearance_groups[$last_group_index]['rowspan']++;
+                    $question_group_indices[$question_index] = $last_group_index;
+                }
+            }
+
             $pad_top = 0;
             if ($rowspan > 1) {
                 $pad_top = ($rowspan - 1) * 9; // 9px per sisa baris
@@ -110,7 +137,7 @@
             $check = 'assets/images/icons/check-solid-full.svg'; // ✓
             $cross = 'assets/images/icons/xmark-solid-full.svg'; // ✗
 
-            foreach ($sec['questions'] as $q):
+            foreach ($sec['questions'] as $question_index => $q):
         ?>
                 <tr>
                     <!-- 1. Kolom No & Departemen -->
@@ -136,15 +163,20 @@
                         <td width="8%" align="center"><?= htmlspecialchars($q['receiver_status'] ?? $q['status'] ?? '') ?></td>
                     <?php else: ?>
                         <!-- SECTION 2 - 6 -->
-                        <?php if ($first_row): ?>
-                            <td width="14%" rowspan="<?= $rowspan ?>" align="center">
-                                <div <?= $style_push ?>><?= $sec_tanggal ?></div>
+                        <?php
+                            $group = $clearance_groups[$question_group_indices[$question_index]];
+                            $group_pad_top = ($group['rowspan'] - 1) * 9;
+                            $group_style_push = ($group_pad_top > 0) ? 'style="margin-top: ' . $group_pad_top . 'px; line-height: 1.2;"' : '';
+                        ?>
+                        <?php if ($question_index === $group['start_index']): ?>
+                            <td width="14%" rowspan="<?= $group['rowspan'] ?>" align="center">
+                                <div <?= $group_style_push ?>><?= $group['tanggal'] ?></div>
                             </td>
-                            <td width="16%" rowspan="<?= $rowspan ?>">
-                                <div <?= $style_push ?>><?= htmlspecialchars($sec_receiver) ?></div>
+                            <td width="16%" rowspan="<?= $group['rowspan'] ?>">
+                                <div <?= $group_style_push ?>><?= htmlspecialchars($group['receiver']) ?></div>
                             </td>
-                            <td width="8%" rowspan="<?= $rowspan ?>" align="center">
-                                <div <?= $style_push ?>><?= htmlspecialchars($sec_status) ?></div>
+                            <td width="8%" rowspan="<?= $group['rowspan'] ?>" align="center">
+                                <div <?= $group_style_push ?>><?= htmlspecialchars($group['status']) ?></div>
                             </td>
                         <?php endif; ?>
                     <?php endif; ?>

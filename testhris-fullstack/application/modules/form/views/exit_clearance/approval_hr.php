@@ -108,7 +108,7 @@
                     <span class="custom-file-label-title">Upload Resignation Letter (PDF, max 20 MB)</span>
 
                     <!-- Input asli disembunyikan, tetap pakai name="..." yang sama dengan backend CI3 -->
-                    <input type="file" name="resignation_letter" id="resignationFile" accept=".pdf,application/pdf" hidden onchange="updateFileUI(this)" <?= !$is_before_action ? 'disabled' : '' ?>>
+                    <input <?= $resignation_letter['type'] === "RESIGN" ? 'disabled' : '' ?> type="file" name="resignation_letter" id="resignationFile" accept=".pdf,application/pdf" hidden onchange="updateFileUI(this)" <?= !$is_before_action ? 'disabled' : '' ?>>
 
                     <div id="dropzoneArea" class="custom-dropzone <?= $has_resignation_letter ? 'has-file' : '' ?>">
                             <div class="dropzone-info">
@@ -145,8 +145,10 @@
             <div id="button-submit-rl" class="button-submit-rl">
                 <button id="approve_ec_back" type="reset" class="btn btn-warning">Back</button>
                 <?php if($last_approver): ?>
-                    <?php if($is_before_action): ?>
+                    <?php if((int)$header['status'] !== 1): ?>
                         <button id="btn_hr_revise" type="button" class="btn btn-danger">Revise</button>
+                    <?php endif; ?>
+                    <?php if($is_before_action): ?>
                         <button id="btn_hr_approve" type="button" class="btn btn-success">Approve</button>
                     <?php endif; ?>
                 <?php endif; ?>

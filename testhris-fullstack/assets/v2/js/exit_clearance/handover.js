@@ -73,6 +73,7 @@ $(document).on('click', '#btn-save', function () {
     }
     const formData = new FormData(form);
     formData.append('id_handover', idHandover);
+
     $.ajax({
         url: base_url + 'form/savePicHandover',
         type: 'POST',
@@ -129,7 +130,8 @@ $(document).on('click', '.btn-edit-handover', function () {
     const email = $(this).data('email');
     const filePath = $(this).data('file-path') || '';
     const documentUrl = $(this).data('document-url') || '';
-    $('#id_handover').val(id);
+    const picType = $(this).data('pic-type') || 'employee';
+    const pic_id = $(this).data('id-pic');
 
     setPicType('non-employee');
 
@@ -137,7 +139,9 @@ $(document).on('click', '.btn-edit-handover', function () {
     $('#toolName').val(toolName);
     $('#quantity').val(quantity);
     $('#description').val(notes);
-
+    $('#data_edit_type').val(picType);
+    $('#parent_handover_id').val(id);
+    $('#pic_id').val(pic_id)
     // Title & button
     $('#handover-modal .modal-title').text('Edit Handover');
     $('#btn-save').text('Update');
@@ -169,11 +173,15 @@ $(document).on('click', '.btn-edit-handover', function () {
 });
 
 $(document).on('click', '#btn-update', function () {
-    const idPic = $('#id_handover').val();
+    const id_form_handover = $('#id_handover').val();
     const form = $('#handover-form')[0];
     const formData = new FormData(form);
-    formData.append('employee_id', idPic);
-    formData.append('pic_type', 'employee');
+    const type = $('#data_edit_type').val();
+    const pic_id = $('#pic_id').val();
+    formData.append('id_handover', id_form_handover);
+    formData.append('employee_id', pic_id);
+    formData.append('pic_type', type);
+    formData.append('is_edit', true);
     $.ajax({
         url: base_url + 'form/savePicHandover',
         type: 'POST',
@@ -219,6 +227,7 @@ $(document).on('click', '#btn-update', function () {
 });
 $(document).on('click', '.btn-delete-handover', function () {
     const id = $(this).data('id');
+    const id_pic = $(this).data('id-pic');
     Swal.fire({
         title: 'Are you sure?',
         text: "You won't be able to revert this!",
@@ -232,7 +241,7 @@ $(document).on('click', '.btn-delete-handover', function () {
             $.ajax({
                 url: base_url + 'form/deletePicHandover',
                 type: 'POST',
-                data: { id_pic: id },
+                data: { id_pic: id_pic, id_hand : id },
                 beforeSend: function () {
                     Swal.fire({
                         title: 'Deleting data...',
@@ -276,7 +285,7 @@ function validatePicHandoverCoverage() {
         return this.value;
     }).get().filter(Boolean);
     const handoverPicIds = $('.btn-edit-handover').map(function () {
-        return String($(this).data('id'));
+        return String($(this).data('id-pic'));
     }).get();
     const hasMissingHandover = picIds.some(function (id) {
         return handoverPicIds.indexOf(String(id)) === -1;

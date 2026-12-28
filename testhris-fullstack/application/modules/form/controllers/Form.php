@@ -652,6 +652,7 @@ class Form extends Admin_Controller
 	public function getQuestion($code_type,$id)
 	{
 		$form_type = $this->m_global->find('exit_clearance_form_types', 'code', $code_type)->row_array();
+		$type_eh = $this->m_global->find('exit_clearance_form_types', 'code', 'EH')->row_array();
 		
 		if (empty($form_type)) {
 			return $this->output
@@ -663,6 +664,10 @@ class Form extends Admin_Controller
 				]));
 		}
 		$data = $this->getHeaderInfo($id);
+		$form_eh = $this->m_global->getRow('*', 'form_exit_clearance', [
+			'id_exit_clearance' => $data['header']['id'],
+			'id_form_type' => $type_eh['id'],
+		]);
 		$data['form_exit'] = $this->m_global->getRow('*', 'form_exit_clearance', [
 			'id_exit_clearance' => $data['header']['id'],
 			'id_form_type' => $form_type['id'],
@@ -684,9 +689,8 @@ class Form extends Admin_Controller
 				$question_map = [];
 				$pic = [];
 				$answers = $this->m_global->find('exit_clearance_answers', 'id_form', $data['form_exit']['id'])->result_array();
-				$handovers = $this->m_global->find('exit_clearance_handovers', 'id_form', $data['form_exit']['id'])->row_array();
-				if($handovers){
-					$pics = $this->m_global->find('exit_clearance_pic_handovers', 'id_handover', $handovers['id'])->result_array();
+				if(!empty($form_eh)){
+					$pics = $this->m_global->find('exit_clearance_pic_handovers', 'id_form', $form_eh['id'])->result_array();
 				}
 				$notes = $this->form_model->getNotesSection($data['form_exit']['id']);
 				
@@ -740,8 +744,8 @@ class Form extends Admin_Controller
 					}
 				}
 				foreach ($pics as $p) {
-					if (!empty($p['id_employee']) && !empty($p['email'])) {
-						$pic[] = [$p['id_employee'], $p['name'], $p['email']];
+					if (!empty($p['nik']) && !empty($p['email'])) {
+						$pic[] = [$p['nik'], $p['name'], $p['email']];
 					}
 				}
 				$parents = [];
@@ -881,13 +885,12 @@ class Form extends Admin_Controller
 				# code...
 				break;
 		}
-		dumper($data['form']);
+		// dumper($data['form']);
 		$this->templates->show('index', 'templates/eapp/eapp_main', $data);
 	}
 	public function saveSection()
 	{
 		$allPost = $this->input->post();
-		// dumper($allPost);
 		$section_id = $this->input->post('section_id');
 		$answers = $this->input->post('answer');
 		$pic = $this->input->post('pic');
@@ -955,16 +958,11 @@ class Form extends Admin_Controller
 				'status' => 0,
 				'created_at' => date('Y-m-d H:i:s'),
 			];
-			$data_handover = [
-				'id_form' => $exit_form['id'],
-				'status' => 1,
-				'created_at' => date('Y-m-d H:i:s'),
-			];
 			$nik_exist = [];
-			$hand_exist = $this->m_global->find('exit_clearance_handovers', 'id_form', $exit_form['id'])->row_array();
-			if(!empty($hand_exist)){
-				$pic_exist = $this->m_global->find('exit_clearance_pic_handovers', 'id_handover', $hand_exist['id'] ?? null)->result_array();
-				$nik_exist = array_column($pic_exist, 'id_employee');
+			$hand_form_exist = $this->m_global->getRow('id','form_exit_clearance', ['id_exit_clearance' => $exit_form['id_exit_clearance'], 'id_form_type' => $id_eh]);
+			if(!empty($hand_form_exist)){
+				$pic_exist = $this->m_global->find('exit_clearance_pic_handovers', 'id_form', $hand_form_exist['id'])->result_array();
+				$nik_exist = array_column($pic_exist, 'nik');
 			}
 			$nik_current = [];
 			foreach($pic as $id_question => $value){
@@ -972,10 +970,8 @@ class Form extends Admin_Controller
 					[$name,$nik,$email] = explode('-', $v);
 					$nik_current[] = $nik;
 					if(!in_array($nik, $nik_exist) && !empty($nik_exist)){
-						// dumper("masuk sini");
 						$pic_data[] = [
-								'id_handover' =>'',
-								'id_employee' => $nik,
+								'id_form' => $hand_form_exist['id'],
 								'name' => $name,
 								'nik' => $nik,
 								'email' => $email,
@@ -984,23 +980,23 @@ class Form extends Admin_Controller
 						];
 					}else if(empty($nik_exist)){
 						$pic_data[] = [
-								'id_handover' =>'',
-								'id_employee' => $nik,
+								'id_form' =>'',
 								'name' => $name,
 								'nik' => $nik,
 								'email' => $email,
 								'status' => 0,
 								'created_at' => date('Y-m-d H:i:s'),
 						];
-
 					}
 					// dumper("test");
 				}
 			}
 			// PIC existing yang NIK-nya tidak ada di form → delete
-			foreach ($pic_exist as $existing) {
-				if (!in_array($existing['id_employee'], $nik_current)) {
-					$pic_delete[] = $existing['id'];
+			if(!empty($pic_exist)){
+				foreach ($pic_exist as $existing) {
+					if (!in_array($existing['id_employee'], $nik_current)) {
+						$pic_delete[] = $existing['id'];
+					}
 				}
 			}
 		}
@@ -1020,8 +1016,8 @@ class Form extends Admin_Controller
 				'created_at' => date('Y-m-d H:i:s'),
 			];
 		}
-		
-		$save = $this->form_model->saveDataSection($data, $ans ?? [], $pic_data ?? [], $data_handover ?? [], $data_note ?? [], $id_exit,null, $handover_form ?? [], $pic_delete ?? []);
+		// dumper($pic_data);
+		$save = $this->form_model->saveDataSection($data, $ans ?? [], $pic_data ?? [], $data_note ?? [], $id_exit,null, $handover_form ?? [], $pic_delete ?? []);
 		if($save === false){
 			return $this->output
 				->set_content_type('application/json')
@@ -1151,7 +1147,7 @@ class Form extends Admin_Controller
 			}
 			
 		}
-		$save = $this->form_model->saveDataSection([],$data,[],[],[],$id_exit_form,'Exit Interview',[],[], $id_ec ?? null);
+		$save = $this->form_model->saveDataSection([],$data,[],[],$id_exit_form,'Exit Interview',[],[], $id_ec ?? null);
 		if($save === false){
 			return $this->output
 				->set_content_type('application/json')
@@ -1434,15 +1430,18 @@ class Form extends Admin_Controller
 		$form_exit = $this->m_global->find('form_exit_clearance','id_exit_clearance',$data['header']['id'])->result_array();
 		$formtype = $this->m_global->find('exit_clearance_form_types')->result_array();
 		$ec_type = $formtype[array_search('EC', array_column($formtype, 'code'))];
+		$eh_type = $formtype[array_search('EH', array_column($formtype, 'code'))];
 		$EC_form = $this->m_global->getRow('*', 'form_exit_clearance', [
 			'id_exit_clearance' => $data['header']['id'],
 			'id_form_type' => $ec_type['id'],
 		]);
-		$handovers = $this->m_global->find('exit_clearance_handovers', 'id_form', $EC_form['id'])->row_array();
-		$select_pic = $this->form_model->getEmployeeAssign($handovers['id']);
+		$EH_form = $this->m_global->getRow('*', 'form_exit_clearance', [
+			'id_exit_clearance' => $data['header']['id'],
+			'id_form_type' => $eh_type['id'],
+		]);
+		$select_pic = $this->form_model->getEmployeeAssign($EH_form['id']);
 		$select_length = count($select_pic);
 		$is_empty_select = (int)$select_length === 0 || empty($select_pic);
-		// dumper($is_empty_select);
 		if(!$is_empty_select){
 			$ids = array_column($formtype, 'id');
 		}else{
@@ -1518,21 +1517,24 @@ class Form extends Admin_Controller
 			'id_exit_clearance' => $data['header']['id'],
 			'id_form_type' => $id_EH,
 		]);
-		$data['form_handover'] = $EH_form;
-		$handovers = $this->m_global->find('exit_clearance_handovers', 'id_form', $EC_form['id'])->row_array();
-		$select_pic = $this->form_model->getEmployeeAssign($handovers['id']);
 		
+		$data['form_handover'] = $EH_form;
+		$select_pic = $this->form_model->getEmployeeAssign($EH_form['id']);
+		
+		$id_pic = array_column($select_pic, 'id');
+		$handovers = $this->form_model->getHandovers($id_pic);
+		// dumper($select_pic);
 		foreach ($select_pic as $pic) {
-			if((int)$pic['id_employee'] !== 0) {
+			if($pic['nik'] !== null ) {
 				$new_pic[] = $pic;
 			}
 		}
 		$data['select_pic'] = $new_pic ?? [];
-		$pics = $this->form_model->getEmployeeAssign($handovers['id'], 1);
-		foreach ($pics as &$pic) {
-			$pic['word_status'] = (int) $pic['status'] === 1 ? 'Pending' : 'Complete';
+		$pics = $this->form_model->getEmployeeAssign($EH_form['id'], 1);
+		foreach ($handovers as &$hand) {
+			$hand['word_status'] = (int) $hand['status'] === 1 ? 'Pending' : 'Complete';
+			$hand['type'] = $hand['pic_nik'] !== null ? 'employee' : 'non_employee';
 		}
-		// dumper($data['form_handover']);
 		$data['pic'] = $pics;
 		$data['handover'] = $handovers;
 		$data['ec_status'] = $EC_form['status'];
@@ -1549,7 +1551,9 @@ class Form extends Admin_Controller
 		$name = $this->input->post('name');
 		$email = $this->input->post('email');
 		$description = $this->input->post('description');
-		$id_handover = $this->input->post('parent_handover_id') ?: $this->input->post('id_handover');
+		$id_form_handover = $this->input->post('id_handover');
+		$id_handover = $this->input->post('parent_handover_id');
+		$is_edit = $this->input->post('is_edit');
 		if (!in_array($pic_type, ['employee', 'non_employee'], true)) {
 			return $this->output
 				->set_content_type('application/json')
@@ -1560,12 +1564,11 @@ class Form extends Admin_Controller
 				]));
 		}
 
-		$handover = $this->db->select('h.id, fr.employee_id')
-			->from('exit_clearance_handovers h')
-			->join('form_exit_clearance fe', 'fe.id = h.id_form')
+		$handover = $this->db->select('fe.id as id_form_handover, fr.employee_id')
+			->from('form_exit_clearance fe')
 			->join('exit_clearance ec', 'ec.id = fe.id_exit_clearance')
 			->join('form_request fr', 'fr.id = ec.id_form_request')
-			->where('h.id', $id_handover)
+			->where('fe.id', $id_form_handover)
 			->get()
 			->row_array();
 
@@ -1628,30 +1631,26 @@ class Form extends Admin_Controller
 		}
 		
 		if($pic_type === 'employee'){
-			$data = [
-				'id' => $id_pic,
-				'tool_name' => $tool_name,
+			$dataHandover = [
+				'id_pic' => $id_pic,
+				'item_name' => $tool_name,
 				'quantity' => $quantity,
 				'status' => $status,
 				'description' => $description,
+				'created_at' => date('Y-m-d H:i:s')
 			];
 		}else if($pic_type === 'non_employee'){
-			$handover = $this->m_global->find('exit_clearance_handovers', 'id', $id_handover)->row_array();
-			if (empty($handover)) {
-				return $this->output
-					->set_content_type('application/json')
-					->set_status_header(404)
-					->set_output(json_encode([
-						'status' => false,
-						'message' => 'Handover not found.',
-					]));
-			}
-			$data = [
-				'id_handover' => $handover['id'],
-				'notes' => $description,
-				'nama_alat' => $tool_name,
-				'jumlah_alat' => $quantity,
+			$dataHandover = [
+				'id_pic' => $id_pic ?? null,
+				'description' => $description,
+				'item_name' => $tool_name,
+				'quantity' => $quantity,
 				'status' => $status,
+				'created_at' => date('Y-m-d H:i:s')
+			];
+			$dataPic = [
+				'id_form' => $handover['id_form_handover'],
+				'status' => 1,
 				'name' => $name,
 				'email' => $email,
 				'created_at' => date('Y-m-d H:i:s')
@@ -1665,18 +1664,35 @@ class Form extends Admin_Controller
 					'message' => 'Invalid PIC type.',
 				]));
 		}
-		$id_saved_pic = $this->form_model->savePicHandover($pic_type, $data);
-		if($id_saved_pic === false){
-			if ($temporary_file_path !== null && file_exists($temporary_file_path)) {
-				unlink($temporary_file_path);
+		if($id_handover !== '' && $is_edit){ 
+			$update = $this->form_model->updatePicHandover($id_handover, $dataHandover);
+			$id_saved_pic = $id_handover;
+			if($update === false) {
+				if ($temporary_file_path !== null && file_exists($temporary_file_path)) {
+					unlink($temporary_file_path);
+				}
+				return $this->output
+					->set_content_type('application/json')
+					->set_status_header(500)
+					->set_output(json_encode([
+						'status' => false,
+						'message' => 'Failed to update handover data.',
+					]));
 			}
-			return $this->output
-				->set_content_type('application/json')
-				->set_status_header(500)
-				->set_output(json_encode([
-					'status' => false,
-					'message' => 'Failed to save handover data.',
-				]));
+		}else{
+			$id_saved_pic = $this->form_model->savePicHandover($pic_type, $dataHandover, $dataPic ?? []);
+			if($id_saved_pic === false){
+				if ($temporary_file_path !== null && file_exists($temporary_file_path)) {
+					unlink($temporary_file_path);
+				}
+				return $this->output
+					->set_content_type('application/json')
+					->set_status_header(500)
+					->set_output(json_encode([
+						'status' => false,
+						'message' => 'Failed to save handover data.',
+					]));
+			}
 		}
 		if ($temporary_file_path !== null) {
 			$file_path = 'handover_' . $id_saved_pic . '.pdf';
@@ -1740,7 +1756,8 @@ class Form extends Admin_Controller
 	public function deletePicHandover()
 	{
 		$idPic = $this->input->post('id_pic');
-		$delete = $this->form_model->deletePicHandover($idPic);
+		$idHand = $this->input->post('id_hand');
+		$delete = $this->form_model->deletePicHandover($idPic,$idHand);
 		if($delete === false){
 			return $this->output
 				->set_content_type('application/json')
@@ -6863,6 +6880,7 @@ class Form extends Admin_Controller
 		$nik = $this->session->userdata('nik');
 		$data['my_nik'] = $nik;
 		$form_type = $this->m_global->find('exit_clearance_form_types', 'code', 'EC')->row_array();
+		$eh_type = $this->m_global->find('exit_clearance_form_types', 'code', 'EH')->row_array();
 		$data['form_request'] = $this->m_global->find('form_request', 'id', $id_form_request)->row_array();
 		$app_req = $this->m_global->find('exit_clearance_approval_request', 'id_form_request', $id_form_request)->result_Array();
 		$app_req_ec = array_values(array_filter($app_req, function ($app) {
@@ -6874,6 +6892,10 @@ class Form extends Admin_Controller
 		}));
 		$data['my_app_status'] = $my_app[0]['status'] ?? null;
 		$data['header'] = $this->m_global->find('exit_clearance', 'id_form_request', $data['form_request']['id'])->row_array();
+		$eh_form = $this->m_global->getRow('*', 'form_exit_clearance', [
+			'id_exit_clearance' => $data['header']['id'],
+			'id_form_type' => $eh_type['id'],
+		]);
 		if (empty($form_type)) {
 			return $this->output
 				->set_content_type('application/json')
@@ -6902,12 +6924,9 @@ class Form extends Admin_Controller
 		$question_map = [];
 		$pic = [];
 		$answers = $this->m_global->find('exit_clearance_answers', 'id_form', $data['form_exit']['id'])->result_array();
-		$handovers = $this->m_global->find('exit_clearance_handovers', 'id_form', $data['form_exit']['id'])->row_array();
-		if($handovers){
-			$pics = $this->m_global->find('exit_clearance_pic_handovers', 'id_handover', $handovers['id'])->result_array();
-		}
+		$pics = $this->m_global->find('exit_clearance_pic_handovers', 'id_form', $eh_form['id'])->result_array();
 		if($pics){
-			$select_pic = $this->form_model->getEmployeeAssign($handovers['id'], 1);
+			$select_pic = $this->form_model->getAllHandovers($eh_form['id']);
 			if($select_pic){
 				foreach ($select_pic as &$sp) {
 					$sp['word_status'] = (int) $sp['status'] === 1 ? 'Pending' : 'Complete';
@@ -6958,8 +6977,8 @@ class Form extends Admin_Controller
 			}
 		}
 		foreach ($pics as $p) {
-			if (!empty($p['id_employee']) && !empty($p['email'])) {
-				$pic[] = [$p['id_employee'], $p['name'], $p['email']];
+			if (!empty($p['nik']) && !empty($p['email'])) {
+				$pic[] = [$p['nik'], $p['name'], $p['email']];
 			}
 		}
 		$parents = [];
@@ -7100,14 +7119,30 @@ class Form extends Admin_Controller
 	public function view_approval_ec($id)
 	{
 		$id_form_request = decode_url($id);
-		$get_approval_list = $this->form_model->getApprovalECReq($id_form_request);
-		// dumper($get_approval_list);
 		$data = $this->getHeaderInfo($id, "Exit Clearance");
-		$type = $this->m_global->find('exit_clearance_form_types', 'code', 'EC')->row_array();
-		$form = $this->m_global->getRow('*', 'form_exit_clearance', ['id_exit_clearance' => $data['header']['id'], 'id_form_type' => $type['id']]);
-		$handover = $this->m_global->find('exit_clearance_handovers', 'id_form', $form['id'])->row_array();
-		$pic_hand = $this->form_model->getEmployeeAssign($handover['id'], 1);
-		$id_pic = array_column($pic_hand, 'id_employee');
+		$get_approval_list = $this->form_model->getApprovalECReq($id_form_request);
+		$grade_requester = $this->m_global->find('v_hris_employee_updated', 'nik', $data['form_request']['employee_id'])->row_array();
+		$grade_without_gol= strtoupper(str_replace('GOL', '', decrypt($grade_requester['employee_group'])));
+		$grade = 'HR Operation' . $grade_without_gol;
+		$get_approval_list = array_values(array_filter($get_approval_list, function ($app) use ($grade) {
+			if (strpos($app['division_name'], 'HR Operation') === 0) {
+				return $app['division_name'] === $grade;
+			}
+
+			return true;
+		}));
+		$get_approval_list = array_map(function ($app) use ($grade) {
+			if ($app['division_name'] === $grade) {
+				$app['division_name'] = 'HR Operation';
+			}
+			return $app;
+		}, $get_approval_list);
+		
+		$eh_type = $this->m_global->find('exit_clearance_form_types', 'code', 'EH')->row_array();
+		$form_eh = $this->m_global->getRow('*', 'form_exit_clearance', ['id_exit_clearance' => $data['header']['id'], 'id_form_type' => $eh_type['id']]);
+		$pic_hand = $this->form_model->getEmployeeAssign($form_eh['id'], 1);
+		$id_pic = array_column($pic_hand, 'nik');
+		
 		foreach($get_approval_list as &$app){
 			if(in_array($app['nik'], $id_pic) && ((int)$app['id_section'] === 1)){
 				$app['division_name'] = "PIC Hand Over";
@@ -7198,14 +7233,11 @@ class Form extends Admin_Controller
 				'status' => 0,
 				'created_at' => date('Y-m-d H:i:s'),
 			];
-			$data_handover = [
-				'id_form' => $exit_form['id'],
-				'status' => 1,
-				'created_at' => date('Y-m-d H:i:s'),
-			];
-			$hand_exist = $this->m_global->find('exit_clearance_handovers', 'id_form', $exit_form['id'])->row_array();
-			$pic_exist = $this->m_global->find('exit_clearance_pic_handovers', 'id_handover', $hand_exist['id'] ?? null)->result_array();
-			$nik_exist = array_column($pic_exist, 'id_employee');
+			$hand_form_exist = $this->m_global->getRow('id','form_exit_clearance', ['id_exit_clearance' => $exit_form['id_exit_clearance'], 'id_form_type' => $id_eh]);
+			if(!empty($hand_form_exist)){
+				$pic_exist = $this->m_global->find('exit_clearance_pic_handovers', 'id_form', $hand_form_exist['id'])->result_array();
+				$nik_exist = array_column($pic_exist, 'id_employee');
+			}
 			$nik_current = [];
 			foreach($pic as $id_question => $value){
 				foreach($value as $v){
@@ -7214,7 +7246,7 @@ class Form extends Admin_Controller
 					if(!in_array($nik, $nik_exist)){
 						// dumper("masuk sini");
 						$pic_data[] = [
-								'id_handover' =>'',
+								'id_form' => $hand_form_exist['id'] ?? null,
 								'id_employee' => $nik,
 								'name' => $name,
 								'nik' => $nik,
@@ -7250,7 +7282,7 @@ class Form extends Admin_Controller
 				'created_at' => date('Y-m-d H:i:s'),
 			];
 		}
-		$save = $this->form_model->saveDataSection($data, $ans ?? [], $pic_data ?? [], $data_handover ?? [], $data_note ?? [], $id_exit,null, $handover_form ?? [], $pic_delete ?? []);
+		$save = $this->form_model->saveDataSection($data, $ans ?? [], $pic_data ?? [], $data_note ?? [], $id_exit,null, $handover_form ?? [], $pic_delete ?? []);
 		if($save === false){
 			return $this->output
 				->set_content_type('application/json')
@@ -7360,9 +7392,14 @@ class Form extends Admin_Controller
 				'status' => 0,
 				'created_at' => date('Y-m-d H:i:s'),
 			];
-			$hand_exist = $this->m_global->find('exit_clearance_handovers', 'id_form', $exit_form['id'])->row_array();
-			$pic_exist = $this->m_global->find('exit_clearance_pic_handovers', 'id_handover', $hand_exist['id'] ?? null)->result_array();
-			$nik_exist = array_column($pic_exist, 'id_employee');
+			$form_eh = $this->m_global->getRow('*', 'form_exit_clearance', ['id_exit_clearance' => $exit_form['id_exit_clearance'], 'id_form_type' => $id_eh]);
+			$pic_exist = $this->m_global->find('exit_clearance_pic_handovers', 'id_form', $form_eh['id'] ?? null)->result_array();
+			foreach($pic_exist as $existing){
+				if(!empty($existing['nik']) && $existing['nik'] !== ''){
+					$p_exist[] = $existing;
+				}
+			}
+			$nik_exist = array_column($p_exist, 'nik');
 			$nik_current = [];
 			foreach($pic as $id_question => $value){
 				foreach($value as $v){
@@ -7371,8 +7408,7 @@ class Form extends Admin_Controller
 					if(!in_array($nik, $nik_exist)){
 						// dumper("masuk sini");
 						$pic_data[] = [
-								'id_handover' =>'',
-								'id_employee' => $nik,
+								'id_form' => $form_eh['id'] ?? null,
 								'name' => $name,
 								'nik' => $nik,
 								'email' => $email,
@@ -7385,8 +7421,8 @@ class Form extends Admin_Controller
 			}
 
 			// PIC existing yang NIK-nya tidak ada di form → delete
-			foreach ($pic_exist as $existing) {
-				if (!in_array($existing['id_employee'], $nik_current)) {
+			foreach ($p_exist as $existing) {
+				if (!in_array($existing['nik'], $nik_current)) {
 					$pic_delete[] = $existing['id'];
 				}
 			}
@@ -7507,7 +7543,7 @@ class Form extends Admin_Controller
 				]));
 		}
 		
-		$this->getItemExitClearance($form_exit['id_exit_clearance']);
+		
 		return $this->output
 			->set_content_type('application/json')
 			->set_status_header(200)
@@ -7562,9 +7598,13 @@ class Form extends Admin_Controller
 		}
 		$pic = $this->m_global->find('exit_clearance_approval_steps', 'id_approval_req', $app_ec[0]['id'])->result_array();
 		$pic_hand = $this->form_model->getEmployeeAssign($id_handover, 1);
-
+		foreach($pic_hand as $ph){
+			if($ph['nik'] !== '' && $ph['nik'] !== null){
+				$pic_hand_nik[] = $ph;
+			}
+		}
 		$nik_pic = array_column($pic, 'id_approver');
-		$nik_pic_hand = array_column($pic_hand, 'nik');
+		$nik_pic_hand = array_column($pic_hand_nik, 'nik');
 
 		$pic_add = array_diff($nik_pic_hand, $nik_pic);
 		$pic_add = array_values($pic_add);
@@ -7659,7 +7699,7 @@ class Form extends Admin_Controller
 				]));
 		}
 		$this->getItemExitHandover($form_exit['id_exit_clearance']);
-		
+		$this->getItemExitClearance($form_exit['id_exit_clearance']);
 		return $this->output
 			->set_content_type('application/json')
 			->set_status_header(200)
@@ -8083,6 +8123,7 @@ class Form extends Admin_Controller
 			// 3. Hapus section 7 dari array agar tidak tercetak dua kali
 			unset($data['form'][7]);
 		}
+		// dumper($data['form']);
 		$approval[] =[
 			'tanggal_clearance' => $employee['tanggal_submit'],
 			'name' => $employee['name'],
@@ -8282,6 +8323,7 @@ class Form extends Admin_Controller
 		$data['employee'] = $employee;
 		// 1. Ambil form type khusus Exit Clearance (EC)
 		$form_type = $this->m_global->find('exit_clearance_form_types', 'code', 'EC')->row_array();
+		$eh_type = $this->m_global->find('exit_clearance_form_types', 'code', 'EH')->row_array();
 
 		if (empty($form_type)) {
 			return $this->output
@@ -8298,6 +8340,10 @@ class Form extends Admin_Controller
 			'id_exit_clearance' => $id_exit_clearance,
 			'id_form_type'      => $form_type['id'],
 		]);
+		$form_eh = $this->m_global->getRow('*', 'form_exit_clearance', [
+			'id_exit_clearance' => $id_exit_clearance,
+			'id_form_type'      => $eh_type['id'],
+		]);
 
 		if (empty($data['form_exit'])) {
 			return $this->output
@@ -8309,8 +8355,7 @@ class Form extends Admin_Controller
 				]));
 		}
 		// dumper($data['form_exit']);
-		$handover = $this->m_global->find('exit_clearance_handovers', 'id_form', $data['form_exit']['id'])->row_array();
-		$pic_hand = $this->form_model->getEmployeeAssign($handover['id'], 1);
+		$pic_hand = $this->form_model->getAllHandovers($form_eh['id']);
 		$data['pic'] = $pic_hand ?? [];
 
 		$al = $this->form_model->getApprovalList($data['form_exit']['id_exit_clearance']);
@@ -8474,7 +8519,7 @@ class Form extends Admin_Controller
 			unlink($path_out);
 		}
 		// make view output in browser
-		//  $pdf->Output($filename, 'I');
+		// $pdf->Output($filename, 'I');
 		$pdf->Output($path_out, 'F');
 	}
 	public function reference_letter($id)
@@ -8501,38 +8546,5 @@ class Form extends Admin_Controller
 		readfile($file_path);
 		exit;
 	}
-	// public function initial_create_ec($formType)
-	// {
-
-	// 	$table = $this->m_global->getRow('header_table', 'form_type', array('code' => $formType));
-	// 	$requestNumber = $this->createRequestNumber(strtoupper($formType), $table['header_table']);
-		
-	// 	$type = $this->input->get('type', TRUE);
-	// 	$type_db = $type === 'Resign' ? 'RESIGN' : ($type === 'Termination' ? 'TERMINATION' : ($type === 'EndOfContract' ? 'END_OF_CONTRACT' : null));
-	// 	$checkRequest = $this->form_model->checkRequestExist($type_db);
-	// 	if(!empty($checkRequest)){
-	// 		$response = array('status' => 2, 'message' => 'You have an existing EXIT CLEARANCE request.');
-	// 		header('Content-type: application/json');
-	// 		echo json_encode($response);
-	// 		die;
-	// 	}
-	// 	$dataEmployee = $this->m_global->get(array(
-	// 		'complete_name',
-	// 		'nik'
-	// 	), 'hris_employee',  array('nik' => $this->emp_id));
-	// 	$requestId = $this->form_model->initial_create_EC($formType, $dataEmployee, $requestNumber, $type_db);
-		
-
-	// 	if ($requestId) {
-	// 		$this->logs('create', $formType, $requestId);
-			
-	// 	} else {
-	// 		$this->logs('system', $formType, $requestId, 'Initial Create', 'Something went wrong with request id.');
-			
-	// 	}
-
-	// 	header('Content-type: application/json');
-	// 	echo json_encode($response);
-	// }
-
+	
 }

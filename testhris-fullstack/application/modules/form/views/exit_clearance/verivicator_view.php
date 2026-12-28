@@ -234,15 +234,15 @@
                                     </td>
 
                                     <td>
-                                        <?= htmlspecialchars($row['notes']) ?>
+                                        <?= htmlspecialchars($row['description']) ?>
                                     </td>
 
                                     <td>
-                                        <?= htmlspecialchars($row['nama_alat']) ?>
+                                        <?= htmlspecialchars($row['item_name']) ?>
                                     </td>
 
                                     <td class="text-center">
-                                        <?= $row['jumlah_alat'] ?>
+                                        <?= $row['quantity'] ?>
                                     </td>
 
                                     <td class="text-center">
@@ -250,11 +250,11 @@
                                     </td>
 
                                     <td>
-                                        <?= htmlspecialchars(strtoupper($row['name'])) ?>
+                                        <?= htmlspecialchars(strtoupper($row['pic_name'])) ?>
                                     </td>
 
                                     <td>
-                                        <?= htmlspecialchars(strtoupper($row['email'])) ?>
+                                        <?= htmlspecialchars(strtoupper($row['pic_email'])) ?>
                                     </td>
                                     <td>
                                         <?php if ($documentUrl): ?>
